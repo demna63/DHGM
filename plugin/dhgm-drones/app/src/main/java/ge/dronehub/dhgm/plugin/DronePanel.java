@@ -1,34 +1,42 @@
 package ge.dronehub.dhgm.plugin;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Vibrator;
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.atak.plugins.impl.PluginLayoutInflater;
 import com.atakmap.android.maps.MapView;
+import com.atakmap.android.maps.Marker;
 import com.atakmap.coremap.log.Log;
 import com.atakmap.coremap.maps.coords.GeoPoint;
 
 import org.json.JSONObject;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * დრონების პანელის კონტროლერი — bridge-ის JSON ხაზებს აპარსავს და თითო დრონზე
- * ცოცხალ ბარათს ხატავს (callsign, სიმაღლე, სიჩქარე, ბატარეა, რეჟიმი, GPS).
+ * ცოცხალ ბარათს ხატავს (callsign, სიმაღლე, სიჩქარე, ბატარეა, რეჟიმი, GPS, მანძილი/აზიმუტი).
  * ბარათზე tap → რუკაზე ცენტრირება + follow toggle. Follow → რუკა დრონს მიჰყვება.
- * stale დრონი ნაცრისფრდება (ticker-ით, ტელემეტრიის გარეშეც).
+ * stale/lost დრონი ინარჩუნებს ბოლო კოორდინატებს და trail-ს.
  *
- * <p>Thread მოდელი: public მეთოდებ ნებისმიერ thread-იდან გამოძახდებიან; ყველა
- * state/UI-ცვლილება main {@link Handler}-ზე ხდება (<b>არა</b> {@code View.post} — dropdown-ის
- * დახურვისას view detached-ია და მისი post-ებ მომდევნო attach-ამდე ყოვნდებიან,
- * API &lt; 24-ზე კი იკარგებიან). პანელი ფონზეც მუშაობს: follow/heading/trail დახურულ
- * პანელზეც ანახლდება.
+ * <p>Thread მოდელი: public მეთოდებ ნებისმიერ thread-იდან გამოძახდებიან; JSON პარსინგი
+ * ხდება caller (reader) thread-ზე, ხოლო state/UI-ცვლილება main {@link Handler}-ზე ხდება.
  *
  * <p>Session: ყოველ (ხელახლა) დაკავშირება ახალ session id-ს იღებს; ძველ კლიენტის
  * დაგვიანებულ ხაზებ/state-ებ ({@code session != current}) იგნორირდება.
@@ -37,13 +45,15 @@ public class DronePanel {
 
     private static final String TAG = "DhgmDronePanel";
 
-    // DroneHub პალიტრა — colors.xml-იდან იტვირთება (single source; plugin-ს androidx არ აქვს → Resources.getColor).
+    // DroneHub პალიტრა — colors.xml-იდან იტვირთება (single source).
     private final int C_OK;     // dhgm_accent_green
     private final int C_WARN;   // dhgm_warning (ნარინჯისფერი)
     private final int C_CRIT;   // dhgm_danger (წითელი)
     private final int C_MUTED;  // dhgm_text_disabled (stale/უცნობი)
 
     private static final long STALE_TICK_MS = 2000L;
+    private static final long MAP_TOUCH_PAUSE_MS = 4000L;
+    private static final long ALERT_INTERVAL_MS = 20000L;
 
     private final Context pluginContext;
     private final View panelView;
@@ -56,14 +66,42 @@ public class DronePanel {
     // sysid → (telemetry, card view) — LinkedHashMap რომ რიგი შენარჩუნდეს
     private final Map<Integer, DroneTelemetry> drones = new LinkedHashMap<>();
     private final Map<Integer, View> cards = new LinkedHashMap<>();
+    private final Map<Integer, Long> lastAlertMs = new HashMap<>();
 
     private int followSysid = -1;  // -1 = follow გამორთული
     private int session = 0;       // მხოლოდ main thread-ზე
     private boolean ticking = false;
+    private volatile long lastMapTouchMs = 0L;
     private final DroneTrails trails;
 
     // DroneHub top-down მარკერის ხატულა — ერთხელ იგება, ყველა დრონისთვის საერთო.
     private com.atakmap.coremap.maps.assets.Icon droneIcon;
+
+    private static class DroneViewHolder {
+        final TextView callsign;
+        final TextView battery;
+        final TextView altspeed;
+        final TextView range;
+        final TextView modegps;
+        final TextView alertBanner;
+        final View dot;
+        final Button btnDropPin;
+        final Button btnCopyCoords;
+        final Button btnDismiss;
+
+        DroneViewHolder(View card) {
+            this.callsign = card.findViewById(R.id.dhgm_card_callsign);
+            this.battery = card.findViewById(R.id.dhgm_card_battery);
+            this.altspeed = card.findViewById(R.id.dhgm_card_altspeed);
+            this.range = card.findViewById(R.id.dhgm_card_range);
+            this.modegps = card.findViewById(R.id.dhgm_card_modegps);
+            this.alertBanner = card.findViewById(R.id.dhgm_card_alert_banner);
+            this.dot = card.findViewById(R.id.dhgm_card_status_dot);
+            this.btnDropPin = card.findViewById(R.id.dhgm_btn_drop_pin);
+            this.btnCopyCoords = card.findViewById(R.id.dhgm_btn_copy_coords);
+            this.btnDismiss = card.findViewById(R.id.dhgm_btn_dismiss);
+        }
+    }
 
     private final Runnable staleTicker = new Runnable() {
         @Override
@@ -94,26 +132,50 @@ public class DronePanel {
         this.emptyView.setTextSize(13);
         this.emptyView.setText(pluginContext.getString(R.string.dhgm_no_drones));
         this.trails = new DroneTrails(pluginContext, mapView);
+
+        if (mapView != null) {
+            try {
+                mapView.addOnTouchListener((v, event) -> {
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                        lastMapTouchMs = System.currentTimeMillis();
+                    }
+                    return false;
+                });
+            } catch (Throwable t) {
+                Log.w(TAG, "failed to attach map touch listener: " + t.getMessage());
+            }
+        }
+
         showEmpty(true);
     }
 
-    /** bridge-ის ერთი ხაზი (newline-delimited JSON). */
+    /**
+     * bridge-ის ერთი ხაზი (newline-delimited JSON).
+     * JSON პარსინგი ხდება caller (reader) thread-ზე, რათა main UI thread არ დაიტვირთოს.
+     */
     public void onBridgeLine(final int sessionId, final String line) {
-        ui.post(() -> {
-            if (sessionId != session) return;
-            try {
-                handle(new JSONObject(line));
-            } catch (Exception e) {
-                Log.d(TAG, "bad bridge line: " + e.getMessage());
-            }
-        });
+        if (sessionId != session) return;
+        try {
+            final JSONObject o = new JSONObject(line);
+            final String type = o.optString("type");
+            final DroneTelemetry telemetry = "telemetry".equals(type) ? DroneTelemetry.fromJson(o) : null;
+            final int goneSysid = "drone_gone".equals(type) ? o.optInt("sysid", -1) : -1;
+
+            ui.post(() -> {
+                if (sessionId != session) return;
+                handleParsed(type, telemetry, goneSysid);
+            });
+        } catch (Exception e) {
+            Log.d(TAG, "bad bridge line: " + e.getMessage());
+        }
     }
 
     /** ახალ session-ის დაწყება — ვუკავშირდები host:port…. */
     public void setConnecting(final int sessionId, final String hostPort) {
         ui.post(() -> {
             session = sessionId;
-            clearDrones();
+            markAllDronesDisconnected();
             statusView.setText(pluginContext.getString(R.string.dhgm_connecting, hostPort));
             statusView.setTextColor(C_WARN);
             startTicker();
@@ -127,13 +189,13 @@ public class DronePanel {
             if (sessionId != session) return;
             switch (state) {
                 case CONNECTING:
-                    break;  // setConnecting-ი უკვე აჩვენა
+                    break;
                 case CONNECTED:
                     refreshStatus();
                     break;
                 case DISCONNECTED:
-                    // bridge-ის გარეშე ბარათებ/trail-ებ მატყუარ იქნებოდნენ.
-                    clearDrones();
+                    // ბარათების წაშლის ნაცვლად ვნიშნავთ კავშირგაწყვეტილად (ბოლო კოორდინატების შენარჩუნება)
+                    markAllDronesDisconnected();
                     statusView.setText(pluginContext.getString(R.string.dhgm_bridge_retrying,
                             detail == null ? "—" : detail,
                             Math.max(1L, (retryInMs + 999L) / 1000L)));
@@ -149,7 +211,7 @@ public class DronePanel {
     public void setIdle(final int sessionId, final int messageRes) {
         ui.post(() -> {
             session = sessionId;
-            clearDrones();
+            markAllDronesDisconnected();
             stopTicker();
             statusView.setText(messageRes);
             statusView.setTextColor(C_MUTED);
@@ -175,26 +237,26 @@ public class DronePanel {
         showEmpty(true);
     }
 
-    private void handle(JSONObject o) {
-        String type = o.optString("type");
-        switch (type) {
-            case "telemetry":
-                DroneTelemetry t = DroneTelemetry.fromJson(o);
-                if (t != null) upsert(t);
-                break;
-            case "drone_gone":
-                remove(o.optInt("sysid", -1));
-                break;
-            case "bridge_hello":
-            case "bridge_heartbeat":
-                break;  // keepalive — სტატუსს refreshStatus() ანახლებს
-            default:
-                break;
+    private void markAllDronesDisconnected() {
+        for (Map.Entry<Integer, DroneTelemetry> e : drones.entrySet()) {
+            DroneTelemetry t = e.getValue();
+            t.lost = true;
+            View card = cards.get(e.getKey());
+            if (card != null) bindCard(card, t);
+        }
+    }
+
+    private void handleParsed(String type, DroneTelemetry t, int goneSysid) {
+        if ("telemetry".equals(type) && t != null) {
+            upsert(t);
+        } else if ("drone_gone".equals(type) && goneSysid > 0) {
+            markDroneLost(goneSysid);
         }
         refreshStatus();
     }
 
     private void upsert(DroneTelemetry t) {
+        t.lost = false;
         drones.put(t.sysid, t);
         View card = cards.get(t.sysid);
         if (card == null) {
@@ -208,13 +270,27 @@ public class DronePanel {
         bindCard(card, t);
         styleMarker(t);                           // CoT მარკერს DroneHub ხატულა + heading
         trails.addPoint(t.sysid, t.lat, t.lon);   // კონტროლირებადი breadcrumb trail
-        // follow — რუკა მიჰყვება არჩეულ დრონს
-        if (t.sysid == followSysid) {
-            centerOn(t);
+
+        checkAlerts(t);
+
+        // follow — რუკა მიჰყვება არჩეულ დრონს (თუ მომხმარებელს რუკა ახლახან არ გაუწევია)
+        if (t.sysid == followSysid && !t.lost) {
+            if (System.currentTimeMillis() - lastMapTouchMs > MAP_TOUCH_PAUSE_MS) {
+                centerOn(t);
+            }
         }
     }
 
-    private void remove(int sysid) {
+    private void markDroneLost(int sysid) {
+        DroneTelemetry t = drones.get(sysid);
+        if (t != null) {
+            t.lost = true;
+            View card = cards.get(sysid);
+            if (card != null) bindCard(card, t);
+        }
+    }
+
+    private void removeDrone(int sysid) {
         drones.remove(sysid);
         View card = cards.remove(sysid);
         if (card != null) listView.removeView(card);
@@ -236,8 +312,7 @@ public class DronePanel {
         }
     }
 
-    /** რუკა დრონზე — უპირატესად CoT მარკერზე (DHGM.&lt;sysid&gt;, პანელ↔რუკა სინქრონი),
-     *  თუ არ არსებობს — TCP-ტელემეტრიის კოორდინატზე. */
+    /** რუკა დრონზე — უპირატესად CoT მარკერზე (DHGM.&lt;sysid&gt;, პანელ↔რუკა სინქრონი). */
     private void centerOn(DroneTelemetry t) {
         try {
             if (mapView == null) return;
@@ -254,11 +329,6 @@ public class DronePanel {
         }
     }
 
-    /** CoT მარკერს (uid DHGM.&lt;sysid&gt;) DroneHub chevron ხატულას ადებს და heading-ზე აბრუნებს.
-     *  მარკერს GCS-ის CoT ქმნის; აქ იკონა/სტილს გადავაწერთ (no-hard-fork) და
-     *  adapt_marker_icon=false-ს ვდებთ — ATAK-ის IconsMapAdapter CoT-refresh-ზე
-     *  default 2525 იკონას რომ აღარ დააბრუნოს (flicker fix). იდემპოტენტური: მხოლოდ
-     *  მაშინ ვამუშავებთ, როცა ფლაგი ჯერ არ დაგვიყენებია (ან CoT-მ მარკერი ხელახლა შექმნა). */
     private void styleMarker(DroneTelemetry t) {
         try {
             if (mapView == null) return;
@@ -266,7 +336,6 @@ public class DronePanel {
                     mapView.getRootGroup().deepFindUID("DHGM." + t.sysid);
             if (!(mi instanceof com.atakmap.android.maps.Marker)) return;
             com.atakmap.android.maps.Marker m = (com.atakmap.android.maps.Marker) mi;
-            // adapt_marker_icon default = true → ჯერ არ დაგვიმუშავებია (ან ახალი მარკერია).
             if (m.getMetaBoolean("adapt_marker_icon", true)) {
                 if (droneIcon == null) {
                     String uri = "android.resource://" + pluginContext.getPackageName()
@@ -277,7 +346,7 @@ public class DronePanel {
                                        com.atakmap.coremap.maps.assets.Icon.ANCHOR_CENTER)
                             .build();
                 }
-                m.setMetaBoolean("adapt_marker_icon", false); // CoT-refresh აღარ გადააფარებს 2525-ს
+                m.setMetaBoolean("adapt_marker_icon", false);
                 m.setIcon(droneIcon);
                 m.setStyle(m.getStyle()
                         | com.atakmap.android.maps.Marker.STYLE_ROTATE_HEADING_NOARROW_MASK
@@ -289,49 +358,190 @@ public class DronePanel {
         }
     }
 
+    private void checkAlerts(DroneTelemetry t) {
+        if (t.lost) return;
+        long now = System.currentTimeMillis();
+        Long last = lastAlertMs.get(t.sysid);
+        if (last != null && now - last < ALERT_INTERVAL_MS) {
+            return;
+        }
+        if (t.isCriticalBattery() || t.isCriticalRc() || t.isEmergencyMode()) {
+            triggerAlertSoundAndHaptic();
+            lastAlertMs.put(t.sysid, now);
+        }
+    }
+
+    private void triggerAlertSoundAndHaptic() {
+        try {
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
+        } catch (Throwable ignored) {}
+        try {
+            Vibrator vib = (Vibrator) pluginContext.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib != null && vib.hasVibrator()) {
+                vib.vibrate(250);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private String formatRangeAndBearing(DroneTelemetry t) {
+        if (mapView == null) return null;
+        try {
+            GeoPoint self = null;
+            Marker selfMarker = mapView.getSelfMarker();
+            if (selfMarker != null && selfMarker.getPoint() != null) {
+                self = selfMarker.getPoint();
+            }
+            if (self == null && mapView.getPoint() != null) {
+                self = mapView.getPoint().get();
+            }
+            if (self == null) return null;
+            GeoPoint dronePoint = new GeoPoint(t.lat, t.lon);
+            double distM = self.distanceTo(dronePoint);
+            double bearing = (self.bearingTo(dronePoint) + 360.0) % 360.0;
+            String distStr = distM >= 1000.0
+                    ? String.format(Locale.US, "%.1f km", distM / 1000.0)
+                    : String.format(Locale.US, "%.0f m", distM);
+            String bearingStr = String.format(Locale.US, "%03.0f°", bearing);
+            return pluginContext.getString(R.string.dhgm_card_range, distStr, bearingStr);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private void dropPinAtDrone(DroneTelemetry t) {
+        try {
+            if (mapView == null) return;
+            String uid = UUID.randomUUID().toString();
+            Marker pin = new Marker(new GeoPoint(t.lat, t.lon), uid);
+            pin.setTitle(t.callsign + " " + String.format(Locale.US, "%.0fm", t.altAglM != null ? t.altAglM : 0.0));
+            pin.setType("b-m-p-s-p-loc");
+            mapView.getRootGroup().addItem(pin);
+            Toast.makeText(pluginContext,
+                    pluginContext.getString(R.string.dhgm_pin_placed, t.callsign, t.lat, t.lon),
+                    Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Log.w(TAG, "dropPin failed: " + e.getMessage());
+        }
+    }
+
+    private void copyCoords(DroneTelemetry t) {
+        try {
+            String text = String.format(Locale.US, "%.6f, %.6f", t.lat, t.lon);
+            ClipboardManager cm = (ClipboardManager) pluginContext.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Coordinates", text));
+            }
+            Toast.makeText(pluginContext,
+                    pluginContext.getString(R.string.dhgm_coords_copied, t.lat, t.lon),
+                    Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Log.w(TAG, "copyCoords failed: " + e.getMessage());
+        }
+    }
+
     private void bindCard(View card, DroneTelemetry t) {
-        TextView callsign = card.findViewById(R.id.dhgm_card_callsign);
-        TextView battery = card.findViewById(R.id.dhgm_card_battery);
-        TextView altspeed = card.findViewById(R.id.dhgm_card_altspeed);
-        TextView modegps = card.findViewById(R.id.dhgm_card_modegps);
-        View dot = card.findViewById(R.id.dhgm_card_status_dot);
+        DroneViewHolder vh = (DroneViewHolder) card.getTag();
+        if (vh == null) {
+            vh = new DroneViewHolder(card);
+            card.setTag(vh);
+        }
 
         boolean followed = t.sysid == followSysid;
         boolean stale = t.isStale(System.currentTimeMillis());
 
-        callsign.setText(followed ? "▶ " + t.callsign : t.callsign);
+        String title = followed ? "▶ " + t.callsign : t.callsign;
+        if (stale || t.lost) {
+            title += " (" + pluginContext.getString(R.string.dhgm_card_lost_status) + ")";
+        }
+        vh.callsign.setText(title);
         card.setBackgroundResource(followed ? R.drawable.bg_card_follow : R.drawable.bg_card);
 
-        // ბატარეა + ფერი
+        // ბატარეა
         if (t.batteryPct != null) {
-            battery.setText(t.batteryPct + "%");
-            battery.setTextColor(batteryColor(t.batteryLevel()));
+            vh.battery.setText(t.batteryPct + "%");
+            vh.battery.setTextColor(batteryColor(t.batteryLevel()));
         } else {
-            battery.setText(R.string.dhgm_batt_unknown);
-            battery.setTextColor(C_MUTED);
+            vh.battery.setText(R.string.dhgm_batt_unknown);
+            vh.battery.setTextColor(C_MUTED);
         }
 
+        // გაფრთხილების ბანერი
+        if (!stale && !t.lost) {
+            if (t.isCriticalBattery()) {
+                vh.alertBanner.setText(pluginContext.getString(R.string.dhgm_alert_low_batt, t.batteryPct));
+                vh.alertBanner.setVisibility(View.VISIBLE);
+            } else if (t.isCriticalRc()) {
+                vh.alertBanner.setText(pluginContext.getString(R.string.dhgm_alert_low_rc, t.rcRssiPct));
+                vh.alertBanner.setVisibility(View.VISIBLE);
+            } else if (t.isEmergencyMode()) {
+                vh.alertBanner.setText(pluginContext.getString(R.string.dhgm_alert_mode, t.flightMode));
+                vh.alertBanner.setVisibility(View.VISIBLE);
+            } else {
+                vh.alertBanner.setVisibility(View.GONE);
+            }
+        } else {
+            vh.alertBanner.setVisibility(View.GONE);
+        }
+
+        // სიმაღლე და სიჩქარე
         String alt = t.altAglM != null
                 ? String.format(Locale.US, "%.0f m AGL", t.altAglM)
                 : (t.altMslM != null ? String.format(Locale.US, "%.0f m MSL", t.altMslM) : "— m");
-        altspeed.setText(pluginContext.getString(
+        vh.altspeed.setText(pluginContext.getString(
                 R.string.dhgm_card_altspeed, alt, t.speedMps, t.courseDeg));
 
+        // მანძილი/აზიმუტი ან ბოლო კოორდინატები
+        if (stale || t.lost) {
+            long agoSec = Math.max(1L, (System.currentTimeMillis() - t.rxAtMs) / 1000L);
+            vh.range.setText(pluginContext.getString(R.string.dhgm_card_lost_coords, t.lat, t.lon, (int) agoSec));
+            vh.range.setTextColor(C_WARN);
+            vh.range.setVisibility(View.VISIBLE);
+        } else {
+            String rangeText = formatRangeAndBearing(t);
+            if (rangeText != null) {
+                vh.range.setText(rangeText);
+                vh.range.setVisibility(View.VISIBLE);
+            } else {
+                vh.range.setVisibility(View.GONE);
+            }
+            vh.range.setTextColor(resColor(R.color.dhgm_telemetry));
+        }
+
+        // რეჟიმი / GPS
         String extra = t.satellites != null ? " (" + t.satellites + ")" : "";
         if (t.rssiDbm != null) extra += " · RSSI " + t.rssiDbm + "dBm";
         String rc = t.rcLinkLabel();
         if (rc != null) extra += " · " + rc;
         String mode = t.flightMode == null || t.flightMode.isEmpty() ? "—" : t.flightMode;
         String gps = t.gpsFix == null || t.gpsFix.isEmpty() ? "—" : t.gpsFix;
-        modegps.setText(pluginContext.getString(R.string.dhgm_card_modegps, mode, gps, extra));
+        vh.modegps.setText(pluginContext.getString(R.string.dhgm_card_modegps, mode, gps, extra));
 
-        // სტატუს-წერტილი (round oval): stale → ნაცრისფერი, თორემ მწვანე
-        android.graphics.drawable.Drawable dotBg = dot.getBackground();
+        // სტატუს-წერტილი
+        android.graphics.drawable.Drawable dotBg = vh.dot.getBackground();
+        int dotColor = (stale || t.lost) ? C_MUTED : C_OK;
         if (dotBg instanceof android.graphics.drawable.GradientDrawable) {
-            ((android.graphics.drawable.GradientDrawable) dotBg.mutate())
-                    .setColor(stale ? C_MUTED : C_OK);
+            ((android.graphics.drawable.GradientDrawable) dotBg.mutate()).setColor(dotColor);
         } else {
-            dot.setBackgroundColor(stale ? C_MUTED : C_OK);
+            vh.dot.setBackgroundColor(dotColor);
+        }
+
+        // ღილაკები
+        vh.btnDropPin.setOnClickListener(v -> dropPinAtDrone(t));
+        vh.btnCopyCoords.setOnClickListener(v -> copyCoords(t));
+        if (stale || t.lost) {
+            vh.btnDismiss.setVisibility(View.VISIBLE);
+            vh.btnDismiss.setOnClickListener(v -> removeDrone(t.sysid));
+        } else {
+            vh.btnDismiss.setVisibility(View.GONE);
+        }
+    }
+
+    private int resColor(int resId) {
+        try {
+            return pluginContext.getResources().getColor(resId);
+        } catch (Throwable t) {
+            return C_MUTED;
         }
     }
 

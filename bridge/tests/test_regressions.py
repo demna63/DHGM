@@ -515,3 +515,21 @@ class TestHubIsolation(unittest.TestCase):
 
 
 _BRIDGE = os.path.join(os.path.dirname(__file__), "..", "dhgm_bridge.py")
+
+
+class TestRadioStatus(unittest.TestCase):
+    def test_radio_status_rssi_dbm(self):
+        from dhgm_bridge import radio_rssi_dbm
+        self.assertIsNone(radio_rssi_dbm(None))
+        self.assertIsNone(radio_rssi_dbm(0))
+        self.assertIsNone(radio_rssi_dbm(255))
+        self.assertEqual(radio_rssi_dbm(-75), -75)
+        # raw 200: round(200/1.9 - 127) = round(105.26 - 127) = -22
+        self.assertEqual(radio_rssi_dbm(200), -22)
+
+    def test_handle_radio_status_message(self):
+        states = {}
+        handle_mavlink_msg(states, _gpi(sysid=2), 1000.0, _mode)
+        handle_mavlink_msg(states, _Msg("RADIO_STATUS", sysid=2, remrssi=180, rssi=160), 1001.0, _mode)
+        self.assertIsNotNone(states[2].rssi_dbm)
+        self.assertEqual(states[2].rssi_dbm, -32)

@@ -30,6 +30,9 @@ fi
 
 echo "== ტესტებ =="
 (cd bridge && python3 -m unittest discover -s tests)
+python3 -m unittest discover -s tools/tests
+python3 tools/check-overlay-invariants.py --source-only
+python3 tools/sync-ka-translations.py --check
 # macOS-ზე /usr/bin/javac shim-ია და JDK-ის გარეშე შეცდომით ვარდება (set -e → release
 # ჩერდებოდა), ამიტომ არსებობას კი არა, რეალურ მუშაობას ვამოწმებთ.
 if javac -version >/dev/null 2>&1; then

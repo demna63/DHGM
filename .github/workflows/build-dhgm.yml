@@ -16,7 +16,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['custom/**', 'tools/apply-dhgm-overlay.sh', 'tools/gen-icons.py', 'bridge/**', 'plugin/**', '.github/workflows/build-dhgm.yml', 'VERSION']
+    paths: ['custom/**', 'tools/**', 'bridge/**', 'plugin/**', '.github/workflows/build-dhgm.yml', 'VERSION']
 
 env:
   ATAK_REF: "4.6.0.5"   # ATAK-CIV-ის pinned stable tag (default branch = main; გაზარდე შეგნებულად, ტესტით)
@@ -242,7 +242,6 @@ jobs:
       # ── ფაზა 2: DHGM Drones plugin (იმავე job-ში, app-ის SDK-ს იყენებს) ──
       - name: Prepare plugin SDK (takdev offline)
         id: pluginsdk
-        continue-on-error: true
         run: |
           SDK=plugin/dhgm-drones/sdk
           mkdir -p "$SDK"
@@ -275,7 +274,6 @@ jobs:
 
       - name: Build DHGM Drones plugin
         id: pluginbuild
-        continue-on-error: true
         working-directory: plugin/dhgm-drones
         run: |
           chmod +x gradlew || true

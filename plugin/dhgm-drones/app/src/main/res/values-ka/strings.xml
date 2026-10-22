@@ -31,4 +31,19 @@
     <string name="dhgm_lang_restart_msg">ენა DHGM-ის გადატვირთვის შემდეგ შეიცვლება. გადავტვირთო ახლა?</string>
     <string name="dhgm_lang_restart_now">გადატვირთვა</string>
     <string name="dhgm_lang_restart_later">მოგვიანებით</string>
+    <string name="dhgm_autodetect">ავტო</string>
+    <string name="dhgm_autodetect_searching">GCS / Bridge-ის ძებნა ქსელში…</string>
+    <string name="dhgm_autodetect_found">ნაპოვნია: %1$s</string>
+    <string name="dhgm_autodetect_not_found">ავტო-აღმოჩენა ვერ მოხერხდა. შეიყვანე IP ხელით.</string>
+    <string name="dhgm_card_range">მანძილი: %1$s · %2$s</string>
+    <string name="dhgm_card_lost_coords">ბოლო: %1$.6f°, %2$.6f° · %3$d წმ წინ</string>
+    <string name="dhgm_card_lost_status">კავშირი გაწყდა</string>
+    <string name="dhgm_alert_low_batt">⚠ დაბალი ბატარეა: %1$d%%</string>
+    <string name="dhgm_alert_low_rc">⚠ სუსტი RC სიგნალი: %1$d%%</string>
+    <string name="dhgm_alert_mode">⚠ რეჟიმი: %1$s</string>
+    <string name="dhgm_btn_drop_pin">📍 ნიშნული</string>
+    <string name="dhgm_btn_copy_coords">📋 კოორდინატები</string>
+    <string name="dhgm_btn_dismiss">✕ გასუფთავება</string>
+    <string name="dhgm_pin_placed">ნიშნული დაესვა: %1$s (%2$.6f, %3$.6f)</string>
+    <string name="dhgm_coords_copied">კოორდინატები დაკოპირდა: %1$.6f, %2$.6f</string>
 </resources>

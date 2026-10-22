@@ -32,4 +32,19 @@
     <string name="dhgm_lang_restart_msg">The language changes after DHGM restarts. Restart now?</string>
     <string name="dhgm_lang_restart_now">Restart</string>
     <string name="dhgm_lang_restart_later">Later</string>
+    <string name="dhgm_autodetect">Auto</string>
+    <string name="dhgm_autodetect_searching">Searching for GCS / Bridge on LAN…</string>
+    <string name="dhgm_autodetect_found">Found: %1$s</string>
+    <string name="dhgm_autodetect_not_found">Could not auto-detect. Enter IP manually.</string>
+    <string name="dhgm_card_range">Range: %1$s · %2$s</string>
+    <string name="dhgm_card_lost_coords">Last: %1$.6f°, %2$.6f° · %3$d s ago</string>
+    <string name="dhgm_card_lost_status">LOST LINK</string>
+    <string name="dhgm_alert_low_batt">⚠ LOW BATTERY: %1$d%%</string>
+    <string name="dhgm_alert_low_rc">⚠ WEAK RC LINK: %1$d%%</string>
+    <string name="dhgm_alert_mode">⚠ MODE: %1$s</string>
+    <string name="dhgm_btn_drop_pin">📍 Pin</string>
+    <string name="dhgm_btn_copy_coords">📋 Copy</string>
+    <string name="dhgm_btn_dismiss">✕ Clear</string>
+    <string name="dhgm_pin_placed">Marker placed: %1$s (%2$.6f, %3$.6f)</string>
+    <string name="dhgm_coords_copied">Coordinates copied: %1$.6f, %2$.6f</string>
 </resources>

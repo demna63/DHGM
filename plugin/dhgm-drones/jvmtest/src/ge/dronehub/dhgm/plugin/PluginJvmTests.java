@@ -70,6 +70,23 @@ public final class PluginJvmTests {
         check("⚠ RC 25%".equals(t.rcLinkLabel()), "rc label: low link warns");
         check(DroneTelemetry.clampPct(100) == 100 && DroneTelemetry.clampPct(101) == null
                 && DroneTelemetry.clampPct(-1) == null, "clampPct bounds");
+
+        t.batteryPct = 15;
+        check(t.isCriticalBattery(), "critical battery < 20%");
+        t.batteryPct = 25;
+        check(!t.isCriticalBattery(), "battery >= 20% not critical");
+
+        t.rcRssiPct = 20;
+        check(t.isCriticalRc(), "critical rc < 30%");
+        t.rcRssiPct = 50;
+        check(!t.isCriticalRc(), "rc >= 30% not critical");
+
+        t.flightMode = "AUTO.RTL";
+        check(t.isEmergencyMode(), "emergency mode RTL");
+        t.flightMode = "FAILSAFE";
+        check(t.isEmergencyMode(), "emergency mode FAILSAFE");
+        t.flightMode = "GUIDED";
+        check(!t.isEmergencyMode(), "normal mode not emergency");
     }
 
     private static void backoffTests() {

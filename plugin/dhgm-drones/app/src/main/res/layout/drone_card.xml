@@ -39,12 +39,32 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/dhgm_card_alert_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_btn_action"
+        android:padding="4dp"
+        android:textColor="@color/dhgm_danger"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/dhgm_card_altspeed"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:textColor="@color/dhgm_text_primary"
         android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/dhgm_card_range"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/dhgm_telemetry"
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/dhgm_card_modegps"
@@ -53,4 +73,50 @@
         android:layout_marginTop="4dp"
         android:textColor="@color/dhgm_text_secondary"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <Button
+            android:id="@+id/dhgm_btn_drop_pin"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_btn_action"
+            android:text="@string/dhgm_btn_drop_pin"
+            android:textColor="@color/dhgm_text_primary"
+            android:textSize="11sp"
+            android:textAllCaps="false" />
+
+        <Button
+            android:id="@+id/dhgm_btn_copy_coords"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_btn_action"
+            android:text="@string/dhgm_btn_copy_coords"
+            android:textColor="@color/dhgm_text_primary"
+            android:textSize="11sp"
+            android:textAllCaps="false" />
+
+        <Button
+            android:id="@+id/dhgm_btn_dismiss"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_btn_action"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/dhgm_btn_dismiss"
+            android:textColor="@color/dhgm_text_disabled"
+            android:textSize="11sp"
+            android:textAllCaps="false"
+            android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

@@ -24,6 +24,7 @@ public class DroneTelemetry {
     public String gpsFix = "";
     public double ts;           // bridge timestamp (წმ)
     public long rxAtMs;         // ლოკალური მიღების დრო (System.currentTimeMillis)
+    public boolean lost = false; // სიგნალის დაკარგვა / stale რეჟიმი
 
     /** აპარსავს telemetry JSON object-ს; null თუ არავალიდურია. */
     public static DroneTelemetry fromJson(JSONObject o) {
@@ -79,6 +80,23 @@ public class DroneTelemetry {
 
     /** ხაზი ძველია მოცემულ ზღვართან? */
     public boolean isStale(long nowMs, long thresholdMs) {
-        return nowMs - rxAtMs > thresholdMs;
+        return lost || (nowMs - rxAtMs > thresholdMs);
+    }
+
+    /** არის თუ არა საგანგაშო ფრენის რეჟიმი (RTL, FAILSAFE, LAND). */
+    public boolean isEmergencyMode() {
+        if (flightMode == null) return false;
+        String m = flightMode.toUpperCase(java.util.Locale.US);
+        return m.contains("RTL") || m.contains("FAILSAFE") || m.contains("LAND") || m.contains("EMERGENCY");
+    }
+
+    /** კრიტიკული ბატარეა (< 20%). */
+    public boolean isCriticalBattery() {
+        return batteryPct != null && batteryPct >= 0 && batteryPct < 20;
+    }
+
+    /** კრიტიკული RC კავშირი (< 30%). */
+    public boolean isCriticalRc() {
+        return rcRssiPct != null && rcRssiPct < 30;
     }
 }

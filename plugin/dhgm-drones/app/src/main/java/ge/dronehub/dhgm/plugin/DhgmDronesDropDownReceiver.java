@@ -3,17 +3,30 @@ package ge.dronehub.dhgm.plugin;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.DhcpInfo;
+import android.net.wifi.WifiManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.atak.plugins.impl.PluginLayoutInflater;
 import com.atakmap.android.dropdown.DropDown;
 import com.atakmap.android.dropdown.DropDownReceiver;
 import com.atakmap.android.maps.MapView;
 import com.atakmap.coremap.log.Log;
+
+import java.net.DatagramPacket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.MulticastSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /**
  * დრონების პანელი — bridge TCP-ს უსმენს და ცოცხალ ტელემეტრიას ბარათებად ხატავს
@@ -24,10 +37,7 @@ import com.atakmap.coremap.log.Log;
  * ფონზე მუშაობს (follow, marker heading, trail). კავშირი მხოლოდ {@link #disposeImpl()}-ზე
  * ან „დაკავშირება" ღილაკზე (ახალ host) წყდება.
  *
- * <p>host: bridge-ის (Mac-ის) LAN IP:port. {@code 127.0.0.1} ტელეფონზე მხოლოდ
- * {@code adb reverse tcp:14550 tcp:14550}-ით მუშაობს.
- *
- * <p>ყველა public/callback მეთოდი main thread-ზე გამოძახდება (ATAK DropDownReceiver).
+ * <p>მხარს უჭერს LAN auto-discovery-ს: CoT multicast (239.2.3.1:6969) და Gateway სკანირებით.
  */
 public class DhgmDronesDropDownReceiver extends DropDownReceiver
         implements DropDown.OnStateListener {
@@ -45,8 +55,10 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
     private final SharedPreferences prefs;
     private final EditText hostInput;
     private final TextView connTcp;
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private BridgeTcpClient bridgeClient;
     private int sessionCounter = 0;
+    private boolean discovering = false;
 
     public DhgmDronesDropDownReceiver(final MapView mapView, final Context context) {
         super(mapView);
@@ -64,8 +76,18 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
         Button connectBtn = panelView.findViewById(R.id.dhgm_connect_btn);
         connectBtn.setOnClickListener(v -> connectTo(hostInput.getText().toString()));
 
+        Button autoBtn = panelView.findViewById(R.id.dhgm_autodetect_btn);
+        if (autoBtn != null) {
+            autoBtn.setOnClickListener(v -> startAutoDiscovery(true));
+        }
+
         // ფონური კავშირი plugin-ის ჩატვირთვისთანავე (შენახულ host-ზე).
-        connectTo(saved);
+        if (saved != null && !saved.trim().isEmpty()) {
+            connectTo(saved);
+        } else {
+            // თუ host ჯერ არ არის მითითებული, გავუშვათ ფონური auto-discovery
+            startAutoDiscovery(false);
+        }
     }
 
     /** (ხელახლა) დაკავშირება; ცარიელ host → idle სტატუსი, კავშირის გარეშე. */
@@ -101,6 +123,98 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
         });
         bridgeClient.connect();
         Log.d(TAG, "connecting to " + normalized);
+    }
+
+    /**
+     * GCS / Bridge-ის ავტო-აღმოჩენა ქსელში.
+     * 1. უსმენს CoT multicast (239.2.3.1:6969) და იჭერს გამომგზავნის IP-ს.
+     * 2. Fallback: ამოწმებს Wi-Fi Gateway-ს 14550 პორტზე.
+     */
+    private void startAutoDiscovery(final boolean userInitiated) {
+        if (discovering) return;
+        discovering = true;
+        if (userInitiated) {
+            connTcp.setText(pluginContext.getString(R.string.dhgm_autodetect_searching));
+            Toast.makeText(pluginContext, pluginContext.getString(R.string.dhgm_autodetect_searching), Toast.LENGTH_SHORT).show();
+        }
+
+        new Thread(() -> {
+            String found = probeNetworkForBridge();
+            discovering = false;
+            ui.post(() -> {
+                if (found != null) {
+                    hostInput.setText(found);
+                    if (userInitiated) {
+                        Toast.makeText(pluginContext,
+                                pluginContext.getString(R.string.dhgm_autodetect_found, found),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                    connectTo(found);
+                } else if (userInitiated) {
+                    Toast.makeText(pluginContext,
+                            pluginContext.getString(R.string.dhgm_autodetect_not_found),
+                            Toast.LENGTH_LONG).show();
+                    String curr = hostInput.getText().toString().trim();
+                    connTcp.setText(pluginContext.getString(R.string.dhgm_conn_tcp, curr.isEmpty() ? "—" : curr));
+                }
+            });
+        }, "dhgm-autodiscover").start();
+    }
+
+    private String probeNetworkForBridge() {
+        // 1. CoT multicast მოსმენა 239.2.3.1:6969
+        MulticastSocket ms = null;
+        try {
+            ms = new MulticastSocket(6969);
+            ms.setReuseAddress(true);
+            InetAddress group = InetAddress.getByName("239.2.3.1");
+            ms.joinGroup(group);
+            ms.setSoTimeout(1600); // 1.6 წამი — საკმარისია 1 Hz პაკეტის დასაჭერად
+            byte[] buf = new byte[4096];
+            long deadline = System.currentTimeMillis() + 1600L;
+            while (System.currentTimeMillis() < deadline) {
+                DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                ms.receive(packet);
+                String data = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.UTF_8);
+                if (data.contains("DHGM") || data.contains("DH-")) {
+                    String senderIp = packet.getAddress().getHostAddress();
+                    int port = HostPortParser.DEFAULT_PORT;
+                    int tcpIdx = data.indexOf("tcp_port=\"");
+                    if (tcpIdx > 0) {
+                        int end = data.indexOf("\"", tcpIdx + 10);
+                        if (end > tcpIdx + 10) {
+                            port = HostPortParser.parsePort(data.substring(tcpIdx + 10, end), HostPortParser.DEFAULT_PORT);
+                        }
+                    }
+                    return senderIp + ":" + port;
+                }
+            }
+        } catch (Throwable e) {
+            Log.d(TAG, "mcast probe: " + e.getMessage());
+        } finally {
+            if (ms != null) {
+                try { ms.close(); } catch (Exception ignored) {}
+            }
+        }
+
+        // 2. Wi-Fi Gateway fallback
+        try {
+            WifiManager wm = (WifiManager) pluginContext.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                DhcpInfo dhcp = wm.getDhcpInfo();
+                if (dhcp != null && dhcp.gateway != 0) {
+                    int gw = dhcp.gateway;
+                    String gwIp = String.format(Locale.US, "%d.%d.%d.%d",
+                            (gw & 0xFF), (gw >> 8 & 0xFF), (gw >> 16 & 0xFF), (gw >> 24 & 0xFF));
+                    try (Socket s = new Socket()) {
+                        s.connect(new InetSocketAddress(gwIp, HostPortParser.DEFAULT_PORT), 400);
+                        return gwIp + ":" + HostPortParser.DEFAULT_PORT;
+                    } catch (Exception ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        return null;
     }
 
     @Override

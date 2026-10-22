@@ -57,10 +57,21 @@
             android:maxLines="1" />
 
         <Button
+            android:id="@+id/dhgm_autodetect_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/dhgm_autodetect"
+            android:textColor="@color/dhgm_telemetry"
+            android:textSize="13sp"
+            android:textAllCaps="false"
+            android:background="@drawable/bg_btn_secondary" />
+
+        <Button
             android:id="@+id/dhgm_connect_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:text="@string/dhgm_connect"
             android:textColor="@color/dhgm_text_primary"
             android:textAllCaps="false"

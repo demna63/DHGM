@@ -120,7 +120,7 @@ _UID_RE = re.compile(rb'uid="DHGM\.(\d+)"')
 
 
 def cot_event(state: DroneState, now: float, stale_s: float, prefix: str = "DH",
-              instance: Optional[str] = None) -> bytes:
+              instance: Optional[str] = None, tcp_port: Optional[int] = None) -> bytes:
     """აწყობს CoT 2.0 event XML-ს ერთი დრონისთვის.
 
     ``instance`` — ამ bridge-ის id; ``<__dhgm_source instance=…/>``-ად ჩაიდება, რომ
@@ -138,6 +138,11 @@ def cot_event(state: DroneState, now: float, stale_s: float, prefix: str = "DH",
     if state.battery_pct is not None and state.battery_pct >= 0:
         remarks_parts.append("BAT %d%%" % state.battery_pct)
     remarks = " | ".join(remarks_parts)
+
+    src_tag = ""
+    if instance:
+        port_attr = (' tcp_port="%d"' % tcp_port) if tcp_port else ""
+        src_tag = "<%s instance=%s%s/>" % (SOURCE_TAG, quoteattr(instance), port_attr)
 
     xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -165,7 +170,7 @@ def cot_event(state: DroneState, now: float, stale_s: float, prefix: str = "DH",
         state.speed,
         state.course,
         escape(remarks),
-        ("<%s instance=%s/>" % (SOURCE_TAG, quoteattr(instance))) if instance else "",
+        src_tag,
     )
     return xml.encode("utf-8")
 
@@ -200,6 +205,16 @@ def rc_rssi_percent(raw: int) -> Optional[int]:
     return int(round(raw * 100.0 / 254.0))
 
 
+def radio_rssi_dbm(raw: Optional[int]) -> Optional[int]:
+    """SiK / MAVLink ``RADIO_STATUS`` (rssi ან remrssi) → dBm; unknown → None."""
+    if raw is None or raw == 0 or raw >= 255:
+        return None
+    if raw < 0:
+        return int(raw)  # უკვე dBm ფორმატშია
+    # SiK radio 0..254 scale: dBm = round((raw / 1.9) - 127)
+    return int(round((raw / 1.9) - 127.0))
+
+
 def handle_mavlink_msg(states: Dict[int, DroneState], msg, now: float,
                        mode_string: Callable[[object], str]) -> None:
     """ერთი MAVLink შეტყობინების ასახვა დრონის state-ზე (pure — ტესტირებადი).
@@ -217,7 +232,7 @@ def handle_mavlink_msg(states: Dict[int, DroneState], msg, now: float,
         return
     t = msg.get_type()
     if t not in ("GLOBAL_POSITION_INT", "VFR_HUD", "SYS_STATUS", "GPS_RAW_INT", "RC_CHANNELS",
-                 "HEARTBEAT"):
+                 "RADIO_STATUS", "HEARTBEAT"):
         return
     st = states.get(sysid)
     if st is None:
@@ -254,6 +269,12 @@ def handle_mavlink_msg(states: Dict[int, DroneState], msg, now: float,
         st.last_seen = now
     elif t == "RC_CHANNELS":
         st.rc_rssi_pct = rc_rssi_percent(msg.rssi)
+    elif t == "RADIO_STATUS":
+        rem = getattr(msg, "remrssi", None)
+        loc = getattr(msg, "rssi", None)
+        val = rem if (rem is not None and rem != 0 and rem != 255) else loc
+        st.rssi_dbm = radio_rssi_dbm(val)
+        st.last_seen = now
     elif t == "HEARTBEAT":
         # იგივე sysid-ის gimbal/camera component-ის HEARTBEAT რეჟიმს არ გადააწერს.
         if msg.autopilot == MAV_AUTOPILOT_INVALID:
@@ -539,7 +560,8 @@ def main() -> int:
                     for st in states.values():
                         if st.is_active(now, args.stale):
                             current_active.add(st.sysid)
-                            outgoing.append((cot_event(st, now, args.stale, args.prefix, instance),
+                            outgoing.append((cot_event(st, now, args.stale, args.prefix, instance,
+                                                       plugin_hub.port if plugin_hub else None),
                                              telemetry_line(st, now, args.prefix) if plugin_hub else None))
                 for cot, line in outgoing:
                     sender.send(cot)
