@@ -74,11 +74,11 @@ class TestCotEvent(unittest.TestCase):
 
     def test_cot_event_with_tcp_port(self):
         root = ET.fromstring(cot_event(make_state(), now=1000.0, stale_s=10.0,
-                                       instance="test-inst", tcp_port=14550))
+                                       instance="test-inst", tcp_port=8790))
         src = root.find("detail/__dhgm_source")
         self.assertIsNotNone(src)
         self.assertEqual(src.get("instance"), "test-inst")
-        self.assertEqual(src.get("tcp_port"), "14550")
+        self.assertEqual(src.get("tcp_port"), "8790")
 
 
 if __name__ == "__main__":

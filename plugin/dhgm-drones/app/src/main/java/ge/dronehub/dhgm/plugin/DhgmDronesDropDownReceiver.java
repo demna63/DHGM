@@ -119,16 +119,29 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
             @Override
             public void onStateChanged(BridgeTcpClient.State state, String detail, long retryInMs) {
                 panel.onClientState(sessionId, state, detail, retryInMs);
+                if (state == BridgeTcpClient.State.CONNECTED && !normalized.equals(detail)) {
+                    ui.post(() -> adoptAddress(sessionId, detail));
+                }
             }
         });
         bridgeClient.connect();
         Log.d(TAG, "connecting to " + normalized);
     }
 
+    /** წყარომ მეორე ცნობილ პორტზე უპასუხა — ეს მისამართი ჩანს და ინახება. */
+    private void adoptAddress(int sessionId, String address) {
+        if (sessionId != sessionCounter || bridgeClient == null) return;
+        prefs.edit().putString(PREF_HOST, address).apply();
+        connTcp.setText(pluginContext.getString(R.string.dhgm_conn_tcp, address));
+        if (!hostInput.hasFocus()) {
+            hostInput.setText(address);
+        }
+    }
+
     /**
      * GCS / Bridge-ის ავტო-აღმოჩენა ქსელში.
      * 1. უსმენს CoT multicast (239.2.3.1:6969) და იჭერს გამომგზავნის IP-ს.
-     * 2. Fallback: ამოწმებს Wi-Fi Gateway-ს 14550 პორტზე.
+     * 2. Fallback: ამოწმებს Wi-Fi Gateway-ს ცნობილ პორტებზე (8790, 14550).
      */
     private void startAutoDiscovery(final boolean userInitiated) {
         if (discovering) return;
@@ -206,10 +219,12 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
                     int gw = dhcp.gateway;
                     String gwIp = String.format(Locale.US, "%d.%d.%d.%d",
                             (gw & 0xFF), (gw >> 8 & 0xFF), (gw >> 16 & 0xFF), (gw >> 24 & 0xFF));
-                    try (Socket s = new Socket()) {
-                        s.connect(new InetSocketAddress(gwIp, HostPortParser.DEFAULT_PORT), 400);
-                        return gwIp + ":" + HostPortParser.DEFAULT_PORT;
-                    } catch (Exception ignored) {}
+                    for (int port : new int[] {HostPortParser.DEFAULT_PORT, HostPortParser.LEGACY_PORT}) {
+                        try (Socket s = new Socket()) {
+                            s.connect(new InetSocketAddress(gwIp, port), 400);
+                            return gwIp + ":" + port;
+                        } catch (Exception ignored) {}
+                    }
                 }
             }
         } catch (Throwable ignored) {}

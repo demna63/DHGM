@@ -7,6 +7,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>DHGM — DroneHub Georgia Map</title>
+<meta name="description" content="Map app for Android with live drones from DroneHub GCS. Based on ATAK-CIV, in Georgian and English.">
+<meta property="og:title" content="DHGM — DroneHub Georgia Map">
+<meta property="og:description" content="Map app for Android with live drones from DroneHub GCS. Based on ATAK-CIV, in Georgian and English.">
+<meta property="og:image" content="https://demna63.github.io/DHGM/images/social-preview.png">
+<meta property="og:url" content="https://demna63.github.io/DHGM/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
     --bg: #0B0E14; --surface: #151A23; --elevated: #1E2530;
@@ -54,75 +60,129 @@
   }
   .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .feat div { background: var(--surface); border-radius: 12px; padding: 16px; border: 1px solid var(--border); }
-  .feat .ic { font-size: 1.4rem; }
+  .feat b { display: block; margin-bottom: 4px; }
+  .feat div { color: #D0D8E4; font-size: .95rem; }
   footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; text-align: center; }
   a.link { color: var(--accent); }
   .warn { background: #1E2530; border-left: 3px solid #FF9F0A; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 16px; color: #D0D8E4; font-size: .92rem; }
+  .lang { text-align: right; margin-bottom: 8px; }
+  .lang button { background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font: inherit; font-size: .9rem; padding: 8px 14px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { color: var(--text); border-color: var(--teal); }
+  .lang button:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  html[lang="en"] [data-l="ka"], html[lang="ka"] [data-l="en"] { display: none; }
+  footer p + p { margin-top: 8px; }
 </style>
+<script>
+  // ka by default; en for browsers in another language; the choice is kept
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('dhgm-lang'); } catch (e) {}
+    document.documentElement.lang = saved || (/^ka/i.test(navigator.language || '') ? 'ka' : 'en');
+  })();
+</script>
 </head>
 <body>
 <div class="wrap">
+  <div class="lang" role="group" aria-label="Language / ენა">
+    <button type="button" data-set="ka">ქართული</button>
+    <button type="button" data-set="en">English</button>
+  </div>
+  <div data-l="ka">
   <header>
-    <div class="logo">
-      <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+    <div class="logo"><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
         <path fill="#FFFFFF" fill-rule="evenodd" d="M156 104 H252 A156 156 0 0 1 252 416 H156 Z M216 172 H252 A96 96 0 0 1 252 348 H216 Z"/>
         <polygon fill="#17A79A" points="158,210 158,302 250,256"/>
         <rect x="158" y="250" width="140" height="12" transform="rotate(-16 158 256)" fill="#1E2E4F"/>
-      </svg>
-    </div>
+      </svg></div>
     <h1>DHGM</h1>
     <div class="sub">DroneHub Georgia Map</div>
-    <p class="hero-desc">ATAK-ის ბაზაზე აწყობილი ტაქტიკური რუკის აპი — სრული ქართული ლოკალიზაციით
-      და DroneHub GCS-თან ცოცხალი კავშირით. დრონი რუკაზე: სიმაღლე, სიჩქარე, ბატარეა.</p>
+    <p class="hero-desc">რუკის აპი Android-ისთვის, რომელიც დრონებს ცოცხლად აჩვენებს ერთ ქსელში მყოფ გუნდს. აგებულია ATAK-CIV-ზე, მუშაობს ქართულად და ინგლისურად, DroneHub GCS-თან კავშირით.</p>
   </header>
-
   <div class="downloads">
-    <a class="card" href="https://github.com/demna63/DHGM/releases/latest">
-      <div class="kind">აპლიკაცია</div>
-      <h3>DHGM app</h3>
-      <p>ტაქტიკური რუკა, ქართული, DroneHub ბრენდი. ~193 MB.</p>
-      <span class="btn">ჩამოტვირთვა →</span>
-    </a>
-    <a class="card" href="https://github.com/demna63/DHGM/releases/latest">
-      <div class="kind">Plugin</div>
-      <h3>DHGM Drones</h3>
-      <p>დრონების ცოცხალი პანელი. app-ის შემდეგ დააინსტალირე.</p>
-      <span class="btn teal">ჩამოტვირთვა →</span>
-    </a>
+    <a class="card" href="https://github.com/demna63/DHGM/releases/latest"><div class="kind">აპი</div><h3>DHGM app</h3><p>ჯერ ეს დააყენე. დაახლოებით 200 MB.</p><span class="btn">ჩამოტვირთვა</span></a>
+    <a class="card" href="https://github.com/demna63/DHGM/releases/latest"><div class="kind">დრონების პანელი</div><h3>DHGM Drones</h3><p>დააყენე აპის შემდეგ და ჩართე Plugin Management-ში.</p><span class="btn teal">ჩამოტვირთვა</span></a>
   </div>
-  <div class="warn">📱 <b>ტაბლეტზე გახსენი ეს გვერდი</b> და პირდაპირ ჩამოტვირთე — ან სკანერით
-    გახსენი <span style="color:#64D2FF">github.com/demna63/DHGM/releases/latest</span></div>
-
   <section>
     <h2>რას აკეთებს</h2>
     <div class="feat">
-      <div><div class="ic">🗺️</div>ტაქტიკური რუკა (ATAK-CIV 4.6)</div>
-      <div><div class="ic">🇬🇪</div>სრული ქართული + Noto ფონტი</div>
-      <div><div class="ic">🛸</div>დრონი რუკაზე (CoT) + პანელი</div>
-      <div><div class="ic">📊</div>სიმაღლე/სიჩქარე/ბატარეა ცოცხლად</div>
-      <div><div class="ic">🎯</div>follow, tap-to-center, trail</div>
-      <div><div class="ic">🎨</div>DroneHub navy დიზაინი</div>
+      <div><b>დრონები რუკაზე</b>პოზიცია, კურსი, სიმაღლე და სიჩქარე.</div>
+      <div><b>პანელი თითო დრონისთვის</b>ბატარეა, რეჟიმი, GPS, კავშირი, მანძილი და მიმართულება.</div>
+      <div><b>მიყოლა და კვალი</b>ერთი შეხება ცენტრში სვამს, მეორე მიჰყვება.</div>
+      <div><b>გაფრთხილება</b>დაბალი ბატარეა, სუსტი კავშირი, failsafe: ხმა და ვიბრაცია.</div>
+      <div><b>კავშირის დაკარგვა</b>ბოლო პოზიცია რჩება, რომ აპარატი მოძებნო.</div>
+      <div><b>ATAK-იდან</b>ოფლაინ რუკები, ნიშნულები, მარშრუტები და ჩატი.</div>
     </div>
   </section>
-
   <section>
-    <h2>ინსტალაცია</h2>
+    <h2>დაყენება</h2>
     <ol>
-      <li>ძველი ATAK/DHGM <b>წაშალე</b> (თუ გაქვს).</li>
-      <li>ჩამოტვირთე და დააინსტალირე <b>DHGM app</b> (Play Protect → „Install anyway").</li>
-      <li>დააინსტალირე <b>DHGM Drones plugin</b> → Plugin Management-ში ჩართე „დრონები".</li>
-      <li>დრონისთვის Mac/PC-ზე გაუშვი bridge:<br>
-        <code>python3 bridge/dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:14550</code></li>
+      <li>ჩამოტვირთე და დააყენე <b>აპი</b> <a class="link" href="https://github.com/demna63/DHGM/releases/latest">ბოლო ვერსიიდან</a>. Play Protect: <b>More details → Install anyway</b>.</li>
+      <li>დააყენე <b>DHGM Drones</b> და Plugin Management-ში ჩართე „დრონები“.</li>
+      <li><a class="link" href="https://github.com/demna63/DroneHub-GCS">DroneHub GCS</a>-ში: აპის პარამეტრები → ტელემეტრია → DHGM → <b>DHGM-ზე გადაცემა</b>.</li>
+      <li>კომპიუტერი და Android ერთ Wi-Fi-ში: დრონი რუკაზე გამოჩნდება. პანელისთვის დააჭირე დრონის ხატულას, მერე <b>„ავტო“</b>, ან ჩაწერე კომპიუტერის მისამართი, მაგალითად <code>192.168.1.20:8790</code>.</li>
     </ol>
-    <div class="warn">⚠️ APK-ები self-signed key-ითაა — Play Store-ის გარეთ. სრული ინსტრუქცია:
-      <a class="link" href="https://github.com/demna63/DHGM/blob/main/docs/usage.md">docs/usage.md</a></div>
+    <div class="warn">APK-ები ჩვენი გასაღებითაა ხელმოწერილი და Play Store-ის გარეთ ვრცელდება, ამიტომ Android გაფრთხილებს. ჩამოტვირთე მხოლოდ GitHub-იდან. <a class="link" href="https://github.com/demna63/DHGM/blob/main/docs/distribution.md#play-protect">როგორ შევამოწმო</a></div>
   </section>
-
   <footer>
-    DroneHub Georgia · <a class="link" href="https://github.com/demna63/DHGM">GitHub</a> ·
-    <a class="link" href="https://github.com/demna63/DHGM/releases">ყველა ვერსია</a><br>
-    ATAK-CIV GPL-ტიპის ლიცენზია · dronehub.ge
+    <p><a class="link" href="https://dronehub.ge">DroneHub Georgia</a> · <a class="link" href="https://github.com/demna63/DHGM">GitHub</a> · <a class="link" href="https://github.com/demna63/DHGM/releases">ყველა ვერსია</a></p>
+    <p>დამოუკიდებელი პროექტი GPLv3 ლიცენზიით, TAK Product Center-თან და აშშ-ის მთავრობასთან კავშირი არ აქვს.</p>
   </footer>
+  </div>
+  <div data-l="en">
+  <header>
+    <div class="logo"><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#FFFFFF" fill-rule="evenodd" d="M156 104 H252 A156 156 0 0 1 252 416 H156 Z M216 172 H252 A96 96 0 0 1 252 348 H216 Z"/>
+        <polygon fill="#17A79A" points="158,210 158,302 250,256"/>
+        <rect x="158" y="250" width="140" height="12" transform="rotate(-16 158 256)" fill="#1E2E4F"/>
+      </svg></div>
+    <h1>DHGM</h1>
+    <div class="sub">DroneHub Georgia Map</div>
+    <p class="hero-desc">A map app for Android that shows your drones live, for a team on the same network. Based on ATAK-CIV, in Georgian and English, connected to DroneHub GCS.</p>
+  </header>
+  <div class="downloads">
+    <a class="card" href="https://github.com/demna63/DHGM/releases/latest"><div class="kind">App</div><h3>DHGM app</h3><p>Install this first. About 200 MB.</p><span class="btn">Download</span></a>
+    <a class="card" href="https://github.com/demna63/DHGM/releases/latest"><div class="kind">Drone panel</div><h3>DHGM Drones</h3><p>Install it after the app, then turn it on in Plugin Management.</p><span class="btn teal">Download</span></a>
+  </div>
+  <section>
+    <h2>What it does</h2>
+    <div class="feat">
+      <div><b>Drones on the map</b>Position, heading, altitude and speed.</div>
+      <div><b>A panel for each drone</b>Battery, mode, GPS, radio link, distance and direction.</div>
+      <div><b>Follow and trail</b>Tap to center, tap again to follow.</div>
+      <div><b>Warnings</b>Low battery, weak link, failsafe: sound and vibration.</div>
+      <div><b>Lost link</b>The last position stays, to find the aircraft.</div>
+      <div><b>From ATAK</b>Offline maps, markers, routes and team chat.</div>
+    </div>
+  </section>
+  <section>
+    <h2>Install</h2>
+    <ol>
+      <li>Download and install the <b>app</b> from the <a class="link" href="https://github.com/demna63/DHGM/releases/latest">latest release</a>. Play Protect: <b>More details → Install anyway</b>.</li>
+      <li>Install <b>DHGM Drones</b> and turn it on in Plugin Management.</li>
+      <li>In <a class="link" href="https://github.com/demna63/DroneHub-GCS">DroneHub GCS</a>: Application Settings → Telemetry → DHGM → <b>Forward to DHGM</b>.</li>
+      <li>Computer and Android device on the same Wi-Fi: the drone appears on the map. For the panel, tap the drone icon, then <b>Auto</b>, or type the address of the computer, for example <code>192.168.1.20:8790</code>.</li>
+    </ol>
+    <div class="warn">The APKs are signed with our own key and come from outside the Play Store, so Android warns. Download them only from GitHub. <a class="link" href="https://github.com/demna63/DHGM/blob/main/docs/distribution.md#play-protect">How to check them</a></div>
+  </section>
+  <footer>
+    <p><a class="link" href="https://dronehub.ge">DroneHub Georgia</a> · <a class="link" href="https://github.com/demna63/DHGM">GitHub</a> · <a class="link" href="https://github.com/demna63/DHGM/releases">All versions</a></p>
+    <p>Independent project under the GPLv3, not affiliated with the TAK Product Center or the U.S. Government.</p>
+  </footer>
+  </div>
 </div>
+<script>
+  var buttons = document.querySelectorAll('[data-set]');
+  function show(lang) {
+    document.documentElement.lang = lang;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === lang)); });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      show(b.dataset.set);
+      try { localStorage.setItem('dhgm-lang', b.dataset.set); } catch (e) {}
+    });
+  });
+  show(document.documentElement.lang);
+</script>
 </body>
 </html>

@@ -81,7 +81,7 @@ class PluginTcpHub:
                  queue_max: int = DEFAULT_QUEUE_MAX):
         """
         Args:
-            bind: ``host:port``; ცარიელი host (``:14550``) → ``0.0.0.0`` (LAN — ტელეფონისთვის).
+            bind: ``host:port``; ცარიელი host (``:8790``) → ``0.0.0.0`` (LAN — ტელეფონისთვის).
             send_timeout_s: sendall timeout; გადაჭარბება → კლიენტი მოიცილდება.
             hello_line: ``bridge_hello`` ხაზის provider — ეგზავნება **მხოლოდ ახალ**
                 კლიენტს accept-ისთანავე (accept thread-ზე; thread-safe უნდა იყოს).

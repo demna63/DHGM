@@ -2,8 +2,8 @@
 
 ## რა არის ეს პროექტი
 **ATAK-CIV-ის ბაზაზე** აწყობილი ტაქტიკური რუკის Android აპი ქართული ლოკალიზაციით.
-იღებს ტელემეტრიას **DroneHub-GCS**-ისგან (QGC fork, `~/Desktop/DroneHub-GCS`) და რუკაზე
-აჩვენებს დრონებს: პოზიცია, გადაადგილება, სიმაღლე, სიჩქარე. დეტალური roadmap → `README.md`.
+იღებს ტელემეტრიას **DroneHub-GCS**-ისგან (QGC fork, `~/dev/DroneHub-GCS`) და რუკაზე
+აჩვენებს დრონებს: პოზიცია, გადაადგილება, სიმაღლე, სიჩქარე. აგებულება და ფაზები → `docs/development.md`.
 
 - აპის სახელი: **DHGM** · applicationId: `ge.dronehub.dhgm` · base: ATAK-CIV `4.6.0.5`
 - signing: საკუთარი key (`custom/keys/` — gitignored, backup აუცილებელი!)
@@ -82,7 +82,7 @@ python3 -m unittest discover -s tests        # unit ტესტები
 python3 dhgm_bridge.py --sim --dry-run --max-ticks 3 --rate 5   # smoke: CoT stdout-ზე
 python3 dhgm_bridge.py --sim                 # სიმულირებული დრონი → ATAK multicast
 python3 dhgm_bridge.py                        # რეალური GCS ტელემეტრია
-python3 dhgm_bridge.py --sim --plugin-tcp 127.0.0.1:14550   # ფაზა 2a JSON stream
+python3 dhgm_bridge.py --sim --plugin-tcp 127.0.0.1:8790   # ფაზა 2a JSON stream
 ```
 
 ## არქიტექტურული პრინციპი — "no hard-fork" (GCS-ის იდენტური)
@@ -108,6 +108,8 @@ ATAK core ფაილს პირდაპირ (repo-ში) **არ** ვ�
 - ⚠️ VM/sandbox-ში git-ი exec-bit-ს კარგავს → repo-ში `core.fileMode=false`; ახალ `.sh`-ზე
   `git update-index --chmod=+x`, CI-ში სკრიპტებ `bash tools/…`-ით. (v0.3.0-ის CI ჩავარდა 126-ით.)
 - TCP JSON წყარო — **ერთ**: GCS CotForwarder **ან** bridge; ორივე = uid-კოლიზია (bridge monitor ატყობინებს).
+- plugin TCP default **8790** (GCS 1.4.1-დან; მანამდე 14550). `BridgeTcpClient` მეორე ცნობილ პორტსაც ცდის
+  (`HostPortParser.alternatePort`), ამიტომ ძველი და ახალი ვერსიები ერთად მუშაობს.
 - plugin ↔ წყარო: 1 Hz `bridge_heartbeat` სავალდებულოია (plugin read timeout 5 წმ).
 
 ## დომენური კონტექსტი

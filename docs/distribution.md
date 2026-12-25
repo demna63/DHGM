@@ -4,7 +4,7 @@
 
 | არხი | სტატუსი | წვდომა |
 |------|---------|--------|
-| **GitHub Releases** | ✅ [v0.4.1](https://github.com/demna63/DHGM/releases) | 🌍 public repo — ყველასთვის |
+| **GitHub Releases** | ✅ [ბოლო ვერსია](https://github.com/demna63/DHGM/releases/latest) | 🌍 public repo — ყველასთვის |
 | **Landing page** (GitHub Pages) | ✅ [demna63.github.io/DHGM](https://demna63.github.io/DHGM/) | ბრენდირებული download-გვერდი |
 | F-Droid (self-hosted repo) | ⬜ მომავალი | ავტო-განახლება |
 | In-app updater | ⬜ მომავალი | GitHub releases API-ს ამოწმებს |
@@ -115,8 +115,7 @@ plugin/app-ს დაემატება მოდული, რომელ�
 
 ## Release-ის გამოშვება (workflow)
 ```bash
-# VERSION ფაილი განაახლე, მერე:
-git tag v0.2.0 && git push origin v0.2.0
+tools/release.sh X.Y.Z     # ტესტები → VERSION → commit → tag → push
 ```
 CI (`build-dhgm.yml`, `tags: v*`) ავტომატურად ააგებს app + plugin-ს და შექმნის GitHub Release-ს
 (`softprops/action-gh-release`, ორივე APK-ით). იხ. release step workflow-ში.

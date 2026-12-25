@@ -9,18 +9,18 @@
     <style name="ATAKPluginTheme" parent="@android:style/Theme.Holo.NoActionBar" />
     <string name="dhgm_bridge_connected">Connected · %1$d drone(s)</string>
     <string name="dhgm_bridge_waiting">Connected · waiting for telemetry…</string>
-    <string name="dhgm_no_drones">No drones. Start the bridge:\npython3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:14550</string>
+    <string name="dhgm_no_drones">No drones. Start the bridge:\npython3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:8790</string>
     <string name="dhgm_card_altspeed">ALT %1$s · SPD %2$.1f m/s · HDG %3$.0f°</string>
     <string name="dhgm_card_modegps">%1$s · GPS %2$s%3$s</string>
     <string name="dhgm_batt_unknown">—</string>
-    <string name="dhgm_host_hint">host:port (მაგ. 192.168.1.243:14550)</string>
+    <string name="dhgm_host_hint">host:port (e.g. 192.168.1.243:8790)</string>
     <string name="dhgm_connect">Connect</string>
     <string name="dhgm_connecting">Connecting to %1$s…</string>
     <string name="dhgm_conn_title">DGGCS connection</string>
     <string name="dhgm_conn_multicast">Map · SA multicast  239.2.3.1:6969</string>
     <string name="dhgm_conn_tcp">Panel · TCP  %1$s</string>
     <string name="dhgm_bridge_retrying">Connection lost (%1$s) · retrying in %2$d s…</string>
-    <string name="dhgm_host_required">Enter the bridge (Mac) IP:port, e.g. 192.168.1.243:14550. 127.0.0.1 works only with adb reverse.</string>
+    <string name="dhgm_host_required">Enter the bridge (Mac) IP:port, e.g. 192.168.1.243:8790. 127.0.0.1 works only with adb reverse.</string>
     <string name="dhgm_lang_title">Language</string>
     <string name="dhgm_lang_summary">App language: Georgian / English</string>
     <string name="dhgm_lang_system">System default</string>

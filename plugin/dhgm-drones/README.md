@@ -1,27 +1,21 @@
-# DHGM Drones — ATAK plugin (ფაზა 2a skeleton)
+# DHGM Drones — ATAK plugin
 
 ATAK-CIV plugin SDK-ზე დაფუძნებული მოდული — დრონების პანელი + bridge TCP JSON.
 
 ## სტატუსი
 
-**Skeleton** — სრული build საჭიროებს ATAK-CIV წყაროს (`atak/`) და plugin SDK-ს.
-იხ. `docs/phase2-drone-panel.md` სრული სპეციფიკაციისთვის.
-
-## ინტეგრაცია ATAK build-ში (მომავალი)
-
-1. `atak/` კლონი + `tools/bootstrap-atak.sh`
-2. plugin მოდულის კოპირება `atak/atak/plugins/dhgm-drones/`-ში (ან submodule)
-3. `settings.gradle`-ში `include ':plugins:dhgm-drones'`
-4. `assembleCivSdk` plugin-ით ერთად
+მუშაობს და ყოველ release-ს ახლავს (`DHGM-Drones-<ver>.apk`). APK-ს GitHub Actions აწყობს
+(`.github/workflows/build-dhgm.yml`), რადგან ATAK-CIV-ის წყარო და plugin SDK სჭირდება.
+სპეციფიკაცია: `docs/phase2-drone-panel.md`. SDK-ის გარეშე ტესტები: `bash tools/run-plugin-jvm-tests.sh`.
 
 ## ლოკალური განვითარება
 
 ```bash
 # bridge JSON stream
-cd bridge && python3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:14550
+cd bridge && python3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:8790
 
-# plugin: პანელზე host = Mac-ის LAN IP:14550 (bridge stderr-ზე ბეჭდავს)
-# USB-ით LAN-ის გარეშე: adb reverse tcp:14550 tcp:14550 → host = 127.0.0.1:14550
+# plugin: პანელზე host = Mac-ის LAN IP:8790 (bridge stderr-ზე ბეჭდავს)
+# USB-ით LAN-ის გარეშე: adb reverse tcp:8790 tcp:8790 → host = 127.0.0.1:8790
 ```
 
 ## სტრუქტურა
