@@ -330,12 +330,20 @@ jobs:
           body: |
             # DHGM v${{ steps.ver.outputs.version }} — DroneHub Georgia Map
 
-            ATAK-CIV-ის ბაზაზე, ქართული ლოკალიზაციით + DroneHub GCS ტელემეტრია.
+            Map app for Android, based on ATAK-CIV, in Georgian and English, with live drones from DroneHub GCS.
+
+            ## Install
+            1. **App**: `DHGM-${{ steps.ver.outputs.version }}-app.apk`. An update installs over the previous DHGM.
+            2. **Drone panel**: `DHGM-Drones-${{ steps.ver.outputs.version }}.apk`, then turn it on in Plugin Management.
+            3. In [DroneHub GCS](https://github.com/demna63/DroneHub-GCS/releases/latest): Application Settings → Telemetry → DHGM → **Forward to DHGM**.
+
+            Play Protect warns because the APKs come from outside the Play Store: **More details → Install anyway**.
+            Checksums and certificates are at the end of this page.
 
             ## ინსტალაცია
-            1. **app** (`DHGM-${{ steps.ver.outputs.version }}-app.apk`) — ძველი ATAK/DHGM ჯერ წაშალე.
+            1. **app** (`DHGM-${{ steps.ver.outputs.version }}-app.apk`) — განახლება წინა DHGM-ზე პირდაპირ ეწერება.
             2. **plugin** (`DHGM-Drones-${{ steps.ver.outputs.version }}.apk`) — Plugin Management-ში „დრონები" ჩართე.
-            3. bridge: `python3 bridge/dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:14550`
+            3. DroneHub GCS-ში: აპის პარამეტრები → ტელემეტრია → DHGM → **DHGM-ზე გადაცემა**.
 
             იხ. [docs/usage.md](https://github.com/demna63/DHGM/blob/main/docs/usage.md).
 

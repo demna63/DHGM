@@ -1,137 +1,84 @@
-# DHGM — DroneHub Georgia Map
+<p align="center"><img src="docs/images/social-preview.png" alt="Illustration: two drones with their tracks on the DHGM map" width="860"></p>
 
-**ATAK-CIV-ის ბაზაზე აწყობილი ტაქტიკური რუკის აპი** ქართული ლოკალიზაციით და
-[DroneHub GCS](../DroneHub-GCS)-თან ლოკალური კავშირით: GCS-იდან მიღებული MAVLink
-ტელემეტრიით DHGM-ის რუკაზე ჩანს დრონი — მისი გადაადგილება, სიმაღლე და სიჩქარე.
+<p align="center">
+  <a href="https://github.com/demna63/DHGM/releases/latest"><img src="https://img.shields.io/github/v/release/demna63/DHGM?label=download&color=0F7F79" alt="Latest release"></a>
+  <a href="https://github.com/demna63/DHGM/actions/workflows/build-dhgm.yml"><img src="https://github.com/demna63/DHGM/actions/workflows/build-dhgm.yml/badge.svg?branch=main" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPLv3"></a>
+</p>
 
+<p align="center"><b>English</b> · <a href="README.ka.md">ქართული</a></p>
+
+# DHGM: DroneHub Georgia Map
+
+A map app for Android phones and tablets that shows your drones live, for a team on the same network. It is based on
+[ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) 4.6, speaks Georgian and English, and gets the
+drones from [DroneHub GCS](https://github.com/demna63/DroneHub-GCS), our ground control station for PX4 and ArduPilot.
+
+**[Download](https://github.com/demna63/DHGM/releases/latest)** · [Website](https://demna63.github.io/DHGM/) · [Report a problem](https://github.com/demna63/DHGM/issues)
+
+## What it does
+
+- **Drones on the map:** position, heading, altitude and speed of every vehicle that the ground station sees.
+- **A panel for each drone:** battery, flight mode, GPS, radio link, distance and direction from you.
+- **Follow and trail:** tap a drone to center it, tap again to follow it. Its track stays on the map.
+- **Warnings:** low battery, weak radio link, return or failsafe mode, by sound and vibration.
+- **Lost link:** the last position, altitude and time stay, to help find the aircraft.
+- **From ATAK:** offline maps, markers, routes, measuring and chat between devices on the same network.
+
+DHGM only shows drones. It cannot control them.
+
+## How it works
+
+```mermaid
+flowchart LR
+  D[Drone<br>PX4 or ArduPilot] -->|MAVLink| G[DroneHub GCS<br>computer]
+  G -->|map: CoT, UDP 239.2.3.1:6969| A[DHGM<br>Android]
+  G -->|panel: JSON, TCP 8790| A
 ```
-┌─────────────────┐  MAVLink forwarding   ┌──────────────┐   CoT (UDP)    ┌──────────────┐
-│  DroneHub GCS    │ ────────────────────▶ │ dhgm-bridge  │ ─────────────▶ │  DHGM (ATAK) │
-│  (macOS/Win/Lin) │  udp localhost:14445  │  (Python)    │ 239.2.3.1:6969 │  Android     │
-└─────────────────┘                        └──────────────┘  ან IP:4242    └──────────────┘
-        ▲ MAVLink (radio/UDP)
-     🛸 დრონი (PX4 / ArduPilot)
-```
 
-პრინციპი იგივეა, რაც DroneHub-GCS-ში: **no hard-fork** — ATAK-ის core-ს არ ვამტვრევთ,
-ვცხოვრობთ plugin-ებით, resource overlay-ებით (values-ka) და მინიმალური patch-ებით,
-რომ upstream-ის უსაფრთხოების განახლებები ადვილად ავიღოთ.
+The computer and the Android device must be on the same Wi-Fi network, without client isolation in the router.
 
----
+## Install
 
-## ფაზები
+1. From the [latest release](https://github.com/demna63/DHGM/releases/latest), install `DHGM-…-app.apk`, then `DHGM-Drones-…apk`.
+   Play Protect warns because the files come from outside the Play Store: **More details → Install anyway**.
+   [How to check that they are ours](docs/distribution.md#play-protect).
+2. In DHGM, open Plugin Management and turn the drone panel on.
+3. In DroneHub GCS: **Application Settings → Telemetry → DHGM → Forward to DHGM**.
+4. The drone appears on the map. For the panel, tap the drone icon in the toolbar, then **Auto**, or type the address of the
+   computer, for example `192.168.1.20:8790`.
 
-### ფაზა 0 — bridge (✅ მუშაობს დღესვე, stock ATAK-CIV-თან)
-ATAK-ის fork-ის მოლოდინის გარეშე დრონი უკვე გამოჩნდება რუკაზე:
+The app starts in Georgian. To change it: **ენა / Language** in the toolbar.
 
-1. დააყენე ოფიციალური **ATAK-CIV** APK Android ტაბლეტზე (tak.gov / Play Store).
-2. DroneHub GCS-ში: *Settings → MAVLink → Enable MAVLink forwarding* (default `localhost:14445`).
-3. გაუშვი bridge:
-   ```bash
-   python3 bridge/dhgm_bridge.py                      # multicast — იგივე Wi-Fi ქსელზე
-   python3 bridge/dhgm_bridge.py --cot-udp <ტაბლეტის-IP>:4242   # unicast
-   ```
-4. სატესტოდ დრონის გარეშე: `python3 bridge/dhgm_bridge.py --sim` — სიმულირებული
-   დრონი წრეზე თბილისის ცენტრთან (DH-1, 120მ AGL, 15 მ/წმ).
+> **DHGM Drones 0.5.0 and older** use port 14550 by themselves. With DroneHub GCS 1.4.1 or later, type the address with `:8790`.
 
-bridge თითო დრონზე (MAVLink sysid) აგზავნის CoT event-ს 1 Hz-ით:
-პოზიცია (`GLOBAL_POSITION_INT`), კურსი/სიჩქარე (`track`), სიმაღლე AGL/MSL,
-ბატარეა (`SYS_STATUS`) — remarks-ში. Callsign: `DH-<sysid>`.
-
-ტესტები: `cd bridge && python3 -m unittest discover -s tests`
-
-Plugin TCP (ფაზა 2a): `python3 bridge/dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:14550` → პანელზე host = Mac-ის LAN IP:14550 (bridge stderr-ზე ბეჭდავს). `127.0.0.1` ტელეფონზე მხოლოდ `adb reverse tcp:14550 tcp:14550`-ით მუშაობს.
-
-### ფაზა 1 — DHGM fork (branding + ქართული) ✅
-
-**Build სტრატეგია:** ATAK-ის native ჯაჭვი (NDK r12b, takthirdparty, conan) **Linux-only**-ია —
-macOS-ზე APK ვერ აიწყობა. ამიტომ GCS-ის ანალოგიით: overlay ლოკალურად ვითარდება,
-**APK GitHub Actions-ზე იწყობა** (`.github/workflows/build-dhgm.yml` — ATAK-ის ოფიციალური
-CI-ის ადაპტაცია + ჩვენი overlay + ჩვენი signing).
-
-**ფაზა 1 UI პაკეტი (დასრულებული):**
-- Splash + launcher + **adaptive icon** (API 26+)
-- Design tokens (`dhgm_design.xml`) + DroneHub ფერთა პალიტრა
-- **Noto Sans Georgian** (`values-ka/styles.xml` + `res/font/`)
-- ქართული overlay **4015** სტრინგი (სრული upstream values/strings.xml)
-- `applicationId` `ge.dronehub.dhgm`, signing, EULA auto-key
-
-**Release:** `git tag v0.1.0 && git push origin v0.1.0` → CI აწყობს APK-ს და ქმნის GitHub Release-ს.
-
-ხელსაწყოები:
-- `tools/bootstrap-atak.sh` — ATAK-CIV წყაროს კლონირება `atak/`-ში (gitignored,
-  ზუსტად როგორც `qgroundcontrol/` DroneHub-GCS-ში).
-- `tools/apply-dhgm-overlay.sh` — `custom/overlay/` → `atak/` + app label ATAK→DHGM (იდემპოტენტური).
-- `tools/gen-keystore.sh` — signing keystore (`custom/keys/` — gitignored, backup აუცილებელია!).
-- `tools/extract-untranslated.py` — უთარგმნელი სტრინგების სია values-ka-სთვის (4219 სტრინგი სულ;
-  ვთარგმნით ინკრემენტულად, GCS-ის qgc_ka.ts-ის მოდელით).
-- Rebrand: სახელი **DHGM**, DroneHub Georgia ლოგო/ხატულები, applicationId `ge.dronehub.dhgm`.
-- **ქართული ლოკალიზაცია**: `res/values-ka/strings.xml` overlay — ATAK-ის სტრინგები
-  ითარგმნება ისე, რომ upstream ფაილები არ იცვლება (GCS-ის `qgc_ka.ts`-ის ანალოგი).
-  Noto Sans Georgian უკვე გვაქვს GCS repo-ში — იგივე ფონტი.
-- საკუთარი signing key: ჩვენი build მხოლოდ ჩვენს plugin-ებს ჩატვირთავს — Play Store
-  ATAK-ის TAK.gov ხელმოწერის შეზღუდვას ეს ხსნის.
-- ⚠️ ლიცენზია: ATAK-CIV ღია კოდია GPL-ტიპის ლიცენზიით — fork/rebrand ნებადართულია,
-  გავრცელებისას წყაროს გახსნის ვალდებულებით. ზუსტი პირობები `atak/LICENSE`-შია.
-
-### ფაზა 2 — DHGM plugin (DroneHub პანელი)
-ATAK plugin SDK-ზე — ეს არის „ჩემზე მორგებული ინტერფეისის" ძირითადი ადგილი:
-- დრონების პანელი: სია, თითოეულზე **სიმაღლე / სიჩქარე / ბატარეა / კავშირის სტატუსი** ცოცხლად.
-- CoT-ის ნაცვლად პირდაპირი TCP კავშირი bridge-თან (JSON stream) — მდიდარი ტელემეტრია,
-  რომელიც CoT-ში არ ეტევა (mode, GPS fix, RSSI).
-- დრონზე tap → follow რეჟიმი, ტრაექტორიის კვალი (breadcrumbs).
-
-### ფაზა 3 — bridge-ის ინტეგრაცია GCS-ში ✅
-
-`CotForwarder` C++ მოდული DroneHub-GCS-ის `custom/src/`-ში: Settings → **„DHGM-ზე გადაცემა"** —
-CoT multicast (`239.2.3.1:6969`) + plugin TCP JSON (`:14550`, 1 Hz `bridge_heartbeat`), Python bridge-ის გარეშე.
-პანელზე host = Mac-ის LAN IP:14550.
-
-⚠️ **ერთ წყარო**: GCS-ის „DHGM-ზე გადაცემა" **ან** Python bridge — ორივე ერთდროულად იგივე
-`DHGM.<sysid>` uid-ს ქმნის და მარკერი ორ წყაროს შორის ხტუნავს (bridge ამას stderr-ზე ატყობინებს).
-
----
-
-## ენა
-
-ATAK-ის განახლებისას თარგმანის გადატანა: `docs/atak-upgrade.md` +
-`tools/sync-ka-translations.py` (lock-ით — რომელ ინგლისურ ტექსტს ითარგმნა რომელ სტრინგი).
-
-DHGM ნაგულისხმევად **ქართულია**, მოწყობილობის locale-ის მიუხედავად: არჩეულ ენა
-(`dhgm_language`: `ka` / `en` / `system`) `attachBaseContext`-ზე იდება
-(`com.atakmap.app.DhgmLocale`, `tools/patch-locale-override.py`). გადართვა:
-toolbar → **„ენა / Language"** (DHGM plugin) → გადატვირთვა.
-
-## Release
+### Try it without a drone
 
 ```bash
-tools/release.sh 0.3.1     # ტესტებ → VERSION → commit → tag v0.3.1 → push → CI → GitHub Release
+git clone https://github.com/demna63/DHGM.git && cd DHGM
+pip install -r bridge/requirements.txt
+python3 bridge/dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:8790
 ```
 
-## სტრუქტურა
+The same script also forwards MAVLink from other ground stations (`udp:14445`). Run either the script or the forwarding in
+DroneHub GCS, not both.
 
-```
-DHGM/
-├── README.md · CLAUDE.md · VERSION
-├── bridge/                    MAVLink → CoT + plugin TCP JSON (Python)
-│   ├── dhgm_bridge.py         CoT, SIM, duplicate-source monitor
-│   ├── plugin_tcp.py          TCP hub (hello/heartbeat, backpressure)
-│   ├── plugin_json.py         JSON სქემა (telemetry/hello/heartbeat/gone)
-│   └── tests/                 unittest (CoT, JSON, regressions)
-├── plugin/dhgm-drones/        ATAK plugin — დრონების პანელი
-│   ├── app/src/main/java/…    BridgeTcpClient, HostPortParser, DronePanel, DroneTrails, …
-│   └── jvmtest/               pure-Java ტესტებ (tools/run-plugin-jvm-tests.sh)
-├── custom/                    overlay (values-ka, brand, Permissions.java) + keys (gitignored)
-├── tools/                     bootstrap/overlay/icons/keystore/release/tests
-├── docs/                      usage, smoke-test, phase2-drone-panel, distribution
-├── .github/workflows/         build-dhgm.yml (APK + Release), pages.yml
-└── atak/                      ATAK-CIV წყარო (gitignored)
+## For developers
+
+The ATAK sources stay outside this repository. We keep an overlay (`custom/`), the drone panel as an ATAK plugin (`plugin/`) and
+the bridge (`bridge/`). GitHub Actions builds the APKs, because the native part of ATAK builds only on Linux.
+
+```bash
+cd bridge && python3 -m unittest discover -s tests && cd ..   # bridge
+bash tools/run-plugin-jvm-tests.sh                            # connection code of the plugin
+python3 tools/check-overlay-invariants.py --source-only       # overlay and translations
 ```
 
-## კავშირი ეკოსისტემასთან
+Bug reports, tests on different devices and translation fixes are welcome, in English or Georgian. More detailed documents are in Georgian:
+[usage](docs/usage.md), [structure](docs/development.md), [plugin protocol](docs/phase2-drone-panel.md),
+[updating ATAK](docs/atak-upgrade.md), [releases and signing](docs/distribution.md).
 
-| პროექტი | როლი |
-|---------|------|
-| **DroneHub-GCS** | ფრენის მართვა, mission planning — ტელემეტრიის წყარო DHGM-სთვის |
-| **DHGM** (ეს repo) | ტაქტიკური რუკა, სიტუაციური ცნობიერება, გუნდური გაზიარება |
-| dhgm-bridge | წებო: MAVLink → CoT |
+## License
+
+[GPLv3](LICENSE), like ATAK-CIV. See [NOTICE](NOTICE) and [how to get the source](SOURCE_CODE.md). This is an independent project,
+not affiliated with or endorsed by the TAK Product Center or the U.S. Government. ATAK and TAK are their trademarks.

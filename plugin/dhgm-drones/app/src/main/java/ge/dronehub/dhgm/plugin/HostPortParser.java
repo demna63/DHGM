@@ -7,7 +7,10 @@ package ge.dronehub.dhgm.plugin;
 public final class HostPortParser {
 
     /** default plugin TCP port (bridge {@code --plugin-tcp} / GCS „Plugin TCP პორტი"). */
-    public static final int DEFAULT_PORT = 14550;
+    public static final int DEFAULT_PORT = 8790;
+
+    /** default DroneHub GCS 1.4.0-მდე და DHGM 0.5.0-მდე (ჩათვლით); 14550 MAVLink-ის UDP პორტია. */
+    public static final int LEGACY_PORT = 14550;
 
     private HostPortParser() {
     }
@@ -43,6 +46,18 @@ public final class HostPortParser {
             port = parsePort(t.substring(colon + 1), DEFAULT_PORT);
         }
         return host.isEmpty() ? null : new HostPort(host, port);
+    }
+
+    /**
+     * მეორე ცნობილი default, თუ ამ პორტზე არავინ პასუხობს: ძველი GCS ახალ plugin-თან და
+     * შენახული ძველი მისამართი ახალ GCS-თან. ხელით არჩეულ სხვა პორტს ალტერნატივა არ აქვს.
+     *
+     * @return სხვა ცნობილი პორტი ან იგივე {@code port}.
+     */
+    static int alternatePort(int port) {
+        if (port == DEFAULT_PORT) return LEGACY_PORT;
+        if (port == LEGACY_PORT) return DEFAULT_PORT;
+        return port;
     }
 
     /**

@@ -38,14 +38,16 @@ public final class BridgeTcpClient {
         void onLine(String line);
 
         /**
-         * @param detail DISCONNECTED-ზე შეცდომის მოკლე აღწერა; სხვა შემთხვევაში null.
+         * @param detail DISCONNECTED-ზე შეცდომის მოკლე აღწერა; CONNECTED-ზე რეალური
+         *               {@code host:port} (შეიძლება მოთხოვნილისგან განსხვავდებოდეს,
+         *               იხ. {@link HostPortParser#alternatePort}); CONNECTING-ზე null.
          * @param retryInMs DISCONNECTED-ზე შემდეგ მცდელობამდე დრო; სხვა შემთხვევაში 0.
          */
         void onStateChanged(State state, String detail, long retryInMs);
     }
 
     private final String host;
-    private final int port;
+    private final int requestedPort;
     private final Listener listener;
     private volatile boolean running;
     private volatile Socket socket;
@@ -54,7 +56,7 @@ public final class BridgeTcpClient {
     public BridgeTcpClient(String host, int port, Listener listener) {
         if (listener == null) throw new IllegalArgumentException("listener == null");
         this.host = host;
-        this.port = port;
+        this.requestedPort = port;
         this.listener = listener;
     }
 
@@ -88,12 +90,14 @@ public final class BridgeTcpClient {
     private void readLoop() {
         long backoffMs = BACKOFF_MIN_MS;
         boolean firstAttempt = true;
+        int port = requestedPort;
         while (running) {
             if (firstAttempt) {
                 listener.onStateChanged(State.CONNECTING, null, 0);
                 firstAttempt = false;
             }
             String detail;
+            boolean connected = false;
             final Socket s = new Socket();
             socket = s;
             try {
@@ -102,7 +106,8 @@ public final class BridgeTcpClient {
                 s.setTcpNoDelay(true);
                 s.setSoTimeout(READ_TIMEOUT_MS);
                 if (!running) break;
-                listener.onStateChanged(State.CONNECTED, null, 0);
+                connected = true;
+                listener.onStateChanged(State.CONNECTED, host + ":" + port, 0);
                 backoffMs = BACKOFF_MIN_MS;
                 BufferedReader br = new BufferedReader(
                         new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
@@ -136,6 +141,9 @@ public final class BridgeTcpClient {
                 break;
             }
             backoffMs = nextBackoff(backoffMs);
+            if (!connected) {
+                port = HostPortParser.alternatePort(port);
+            }
         }
     }
 

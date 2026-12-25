@@ -49,16 +49,18 @@ public final class PluginJvmTests {
     }
 
     private static void hostPortTests() {
-        check("192.168.1.5:14550".equals(String.valueOf(HostPortParser.parse("192.168.1.5:14550"))), "parse ip:port");
-        check("10.0.0.2:14550".equals(String.valueOf(HostPortParser.parse(" 10.0.0.2 "))), "parse host → default port");
-        check("host:14550".equals(String.valueOf(HostPortParser.parse("host:145500"))), "out-of-range port → default");
-        check("host:14550".equals(String.valueOf(HostPortParser.parse("host:abc"))), "non-numeric port → default");
+        check("192.168.1.5:8790".equals(String.valueOf(HostPortParser.parse("192.168.1.5:8790"))), "parse ip:port");
+        check("10.0.0.2:8790".equals(String.valueOf(HostPortParser.parse(" 10.0.0.2 "))), "parse host → default port");
+        check("host:8790".equals(String.valueOf(HostPortParser.parse("host:87900"))), "out-of-range port → default");
+        check("host:8790".equals(String.valueOf(HostPortParser.parse("host:abc"))), "non-numeric port → default");
         check("mac.local:9000".equals(String.valueOf(HostPortParser.parse("mac.local:9000"))), "hostname:port");
-        check(HostPortParser.parse(":14550") == null, "empty host → null");
+        check(HostPortParser.parse(":8790") == null, "empty host → null");
         check(HostPortParser.parse("") == null, "empty → null");
         check(HostPortParser.parse(null) == null, "null → null");
         check(HostPortParser.parsePort("0", 7) == 7 && HostPortParser.parsePort("65535", 7) == 65535
                 && HostPortParser.parsePort("-1", 7) == 7, "parsePort bounds");
+        check(HostPortParser.alternatePort(8790) == 14550 && HostPortParser.alternatePort(14550) == 8790
+                && HostPortParser.alternatePort(9000) == 9000, "alternatePort: only between the known defaults");
     }
 
     private static void telemetryTests() {
@@ -108,6 +110,27 @@ public final class PluginJvmTests {
         c1.connect();
         check(r1.awaitPrefix("DISCONNECTED IllegalArgumentException", 3000), "bad port → DISCONNECTED, no crash");
         c1.disconnect();
+
+        // 1b) ძველი შენახული პორტი (14550) → წყარო ახალზე (8790), და პირიქით
+        for (int[] pair : new int[][] {{HostPortParser.LEGACY_PORT, HostPortParser.DEFAULT_PORT},
+                {HostPortParser.DEFAULT_PORT, HostPortParser.LEGACY_PORT}}) {
+            try (ServerSocket other = new ServerSocket(pair[1])) {
+                Recorder r = new Recorder();
+                BridgeTcpClient c = new BridgeTcpClient("127.0.0.1", pair[0], r);
+                c.connect();
+                check(r.awaitPrefix("CONNECTED 127.0.0.1:" + pair[1], 6000), pair[0] + " silent → " + pair[1]);
+                c.disconnect();
+            }
+        }
+
+        // 1c) ხელით არჩეული პორტი სხვა პორტს არ ცდის
+        try (ServerSocket known = new ServerSocket(HostPortParser.DEFAULT_PORT)) {
+            Recorder r = new Recorder();
+            BridgeTcpClient c = new BridgeTcpClient("127.0.0.1", 9, r);
+            c.connect();
+            check(!r.awaitPrefix("CONNECTED", 3500), "custom port stays");
+            c.disconnect();
+        }
 
         try (ServerSocket server = new ServerSocket(0)) {
             Recorder r2 = new Recorder();

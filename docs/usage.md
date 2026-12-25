@@ -33,17 +33,20 @@ app + plugin **ერთი signing key-ითაა** — plugin მხოლ�
 | არხი | დანიშნულება | GCS პარამეტრი |
 |------|-------------|---------------|
 | CoT multicast `239.2.3.1:6969` (UDP) | დრონი **რუკაზე** | „DHGM-ზე გადაცემა" ჩართული |
-| Plugin TCP `14550` | დრონის **პანელი** | „Plugin TCP პორტი" = 14550 |
+| Plugin TCP `8790` | დრონის **პანელი** | „Plugin TCP პორტი" = 8790 |
 
 1. **Mac-ის IP:** `ipconfig getifaddr en0` (Wi-Fi; ცარიელი → `en1`). მაგ.: `192.168.1.243`.
 2. **GCS:** Settings → ტელემეტრია → **DHGM / ATAK** → `DHGM-ზე გადაცემა` ჩართე;
-   CoT `239.2.3.1:6969`, Plugin TCP `14550`. სიხშირე **2–5 Hz** გლუვი მოძრაობისთვის.
+   CoT `239.2.3.1:6969`, Plugin TCP `8790`. სიხშირე **2–5 Hz** გლუვი მოძრაობისთვის.
    (MAVLink forwarding `14445` native-რეჟიმში საჭირო აღარაა.)
 3. **რუკა (ავტომატური):** DHGM default-ად უსმენს `239.2.3.1:6969`-ს → GCS-ის ჩართვისთანავე
    დრონი გამოჩნდება (`DH-<sysid>`, ლურჯი friendly UAV). დასაყენებელი არაფერია.
-4. **პანელი:** toolbar → დრონის ხატულა → host = `<Mac-IP>:14550` → **დაკავშირება**.
+4. **პანელი:** toolbar → დრონის ხატულა → host = `<Mac-IP>:8790` → **დაკავშირება**.
 5. **Mac firewall:** პირველ დაკავშირებაზე DroneHubGCS-ს → **Allow incoming**
    (System Settings → Network → Firewall → Options).
+
+> **პორტი:** GCS 1.4.1-დან 8790-ია, მანამდე 14550 იყო. DHGM Drones 0.5.1-დან პანელი ორივეს თვითონ ცდის.
+> 0.5.0-ში და უფრო ძველში პორტი ხელით ჩაწერე, `<Mac-IP>:8790` („ავტო“ ძველ პორტს ირჩევს).
 
 **Troubleshooting:**
 - რუკაზე დრონი არ ჩანს → multicast იბლოკება: AP isolation, VPN, ან სხვადასხვა subnet.
@@ -56,19 +59,19 @@ bridge რეალურ ფრენას აღარ სჭირდებ�
 GCS native-გამოსავალი მიუწვდომელია.
 
 ```bash
-cd ~/Desktop/DHGM/bridge
+cd DHGM/bridge
 
 # რუკაზე დრონი (CoT multicast) — ერთ Wi-Fi-ზე
 python3 dhgm_bridge.py --sim
 
 # პანელისთვის JSON (⚠️ 0.0.0.0 — ტელეფონი localhost-ს ვერ წვდება)
-python3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:14550
+python3 dhgm_bridge.py --sim --plugin-tcp 0.0.0.0:8790
 
 # რამდენიმე დრონი (პანელის ტესტი)
-python3 dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:14550
+python3 dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:8790
 
 # რეალური GCS ტელემეტრია (Settings → MAVLink → forwarding, udp:14445)
-python3 dhgm_bridge.py --plugin-tcp 0.0.0.0:14550
+python3 dhgm_bridge.py --plugin-tcp 0.0.0.0:8790
 
 # ტესტისთვის — CoT stdout-ზე, ქსელის გარეშე
 python3 dhgm_bridge.py --sim --dry-run --max-ticks 3
@@ -78,9 +81,9 @@ python3 dhgm_bridge.py --sim --dry-run --max-ticks 3
 
 ## 5. პანელში დრონის ნახვა
 
-1. წყარო გაუშვი: **GCS native** (§3) ან **bridge** `--plugin-tcp 0.0.0.0:14550`-ით (§4).
+1. წყარო გაუშვი: **GCS native** (§3) ან **bridge** `--plugin-tcp 0.0.0.0:8790`-ით (§4).
 2. ტაბლეტზე: toolbar → დრონის ხატულა → პანელი.
-3. **ავტო-აღმოჩენა:** დააჭირე **„ავტო"** ღილაკს — პლაგინი CoT multicast-ით 1-2 წამში თავად იპოვის Mac/GCS IP-ს და დაუკავშირდება! (ან შეიყვანე ხელით: `192.168.1.243:14550` → **დაკავშირება**).
+3. **ავტო-აღმოჩენა:** დააჭირე **„ავტო"** ღილაკს — პლაგინი CoT multicast-ით 1-2 წამში თავად იპოვის Mac/GCS IP-ს და დაუკავშირდება! (ან შეიყვანე ხელით: `192.168.1.243:8790` → **დაკავშირება**).
 4. **დრონის ბარათი:**
    - **tap** → რუკა ცენტრდება; **მეორე tap** → follow (`▶`, რუკა მიჰყვება). რუკის ხელით გაწევისას follow 4 წამით ჩერდება, რომ კამერამ ხელი არ შეგიშალოთ.
    - **მანძილი და აზიმუტი:** ბარათზე ჩანს დაშორება და კურსი ტაბლეტიდან დრონამდე (მაგ. `1.4 km · 065°`).

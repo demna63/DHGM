@@ -5,13 +5,13 @@
 
 ## რა მუშაობს (v0.2.0)
 - ✅ plugin იტვირთება ATAK-ში (Compatible, plugin-api `com.atakmap.app@4.6.0.CIV`, ჩვენი key)
-- ✅ პანელი: host:port input + „დაკავშირება" → bridge TCP (`0.0.0.0:14550`)
+- ✅ პანელი: host:port input + „დაკავშირება" → bridge TCP (`0.0.0.0:8790`)
 - ✅ თითო დრონზე ცოცხალი ბარათი: callsign, ფერადი ბატარეა/სტატუს-წერტილი, სიმაღლე/სიჩქარე/კურსი, რეჟიმი/GPS
 - ✅ ბარათზე tap → რუკაზე ცენტრირება (`panTo`); მეორე tap → follow toggle (`▶`, teal); follow → რუკა ცოცხლად მიჰყვება
 - ✅ stale ticker (2წმ) → სტატუს-წერტილი ნაცრისფრდება ტელემეტრიის შეწყვეტისას
 - ✅ მრავალი დრონი: `dhgm_bridge.py --sim --sim-drones N`
 
-**გაშვება:** `python3 bridge/dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:14550`
+**გაშვება:** `python3 bridge/dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:8790`
 (⚠️ `0.0.0.0` — `127.0.0.1` ტელეფონიდან მიუწვდომელია.)
 
 **შემდეგი (2c):** breadcrumb trail plugin-ში (კონტროლირებადი, ATAK-ის auto-trail-ის ლაგის მაგივრად),
@@ -32,16 +32,16 @@ DroneHub GCS-ის ტელემეტრია რუკაზე CoT-ით
 flowchart LR
   GCS[DroneHub GCS] -->|MAVLink UDP :14445| Bridge[dhgm-bridge]
   Bridge -->|CoT UDP 239.2.3.1:6969| ATAK[DHGM core / რუკა]
-  Bridge -->|TCP JSON :14550| Plugin[DHGM plugin]
+  Bridge -->|TCP JSON :8790| Plugin[DHGM plugin]
   Plugin --> ATAK
 ```
 
 | არხი | პროტოკოლი | დანიშნულება |
 |------|-----------|-------------|
 | CoT multicast | UDP 239.2.3.1:6969 | რუკაზე ხატულა, გუნდური SA (არსებული) |
-| Plugin stream | TCP localhost:14550 | მდიდარი ტელემეტრია, მრავალდრონიანი პანელი |
+| Plugin stream | TCP localhost:8790 | მდიდარი ტელემეტრია, მრავალდრონიანი პანელი |
 
-Bridge გაფართოება (ფაზა 2a): `--plugin-tcp 0.0.0.0:14550` — იგივე `DroneState`, JSON ხაზებად.
+Bridge გაფართოება (ფაზა 2a): `--plugin-tcp 0.0.0.0:8790` — იგივე `DroneState`, JSON ხაზებად.
 
 ## UI მონახაზი — დრონის პანელი
 
@@ -168,7 +168,7 @@ stale = ბოლო **ვალიდური პოზიციიდან**
 ### Transport-ის გარანტიებ
 
 - bridge: კლიენტის `sendall` timeout = 0.5 წმ → ჩეჭდილ კლიენტი მოიცილდება, CoT/სხვა კლიენტებ არ ბლოკირდებიან.
-- `--plugin-tcp :14550` (ცარიელი host) → `0.0.0.0` bind + Mac-ის LAN IP stderr-ზე.
+- `--plugin-tcp :8790` (ცარიელი host) → `0.0.0.0` bind + Mac-ის LAN IP stderr-ზე.
 - plugin: კავშირი plugin-ის lifecycle-ზეა (dropdown-ის დახურვა არ წყვეტს) — follow/heading/trail ფონზე მუშაობს.
 
 ## Plugin სტრუქტურა (v0.3.0)

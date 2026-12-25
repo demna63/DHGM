@@ -11,7 +11,7 @@
     python3 dhgm_bridge.py --sim                  # სიმულირებული დრონი თბილისზე
     python3 dhgm_bridge.py --sim --dry-run        # CoT stdout-ზე, ქსელის გარეშე
     python3 dhgm_bridge.py --cot-udp 192.168.1.50:4242   # unicast კონკრეტულ ტაბლეტზე
-    python3 dhgm_bridge.py --sim --plugin-tcp 127.0.0.1:14550   # plugin JSON stream
+    python3 dhgm_bridge.py --sim --plugin-tcp 127.0.0.1:8790   # plugin JSON stream
 """
 
 import argparse
@@ -489,7 +489,7 @@ def main() -> int:
                    help="სიმულირებული დრონების რაოდენობა (default: 1)")
     p.add_argument("--dry-run", action="store_true", help="CoT stdout-ზე, გაგზავნის გარეშე")
     p.add_argument("--plugin-tcp", default="", metavar="HOST:PORT",
-                   help="DHGM plugin-ისთვის TCP JSON stream (მაგ. 127.0.0.1:14550)")
+                   help="DHGM plugin-ისთვის TCP JSON stream (მაგ. 127.0.0.1:8790)")
     p.add_argument("--max-ticks", type=int, default=0, help="გაჩერდი N tick-ის შემდეგ (ტესტისთვის)")
     args = p.parse_args()
 
