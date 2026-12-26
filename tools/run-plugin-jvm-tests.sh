@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# DHGM plugin — pure-Java ლოგიკის JVM ტესტებ (BridgeTcpClient, HostPortParser).
+# DHGM plugin — pure-Java ლოგიკის JVM ტესტებ (BridgeTcpClient, HostPortParser,
+# CotDiscovery, LinkLossTracker).
 # ATAK SDK/Gradle/Android-ის გარეშე: javac + stub Log. Java 8+ (CI: temurin 8).
 #   bash tools/run-plugin-jvm-tests.sh
 set -euo pipefail
@@ -16,6 +17,8 @@ javac -encoding UTF-8 -Xlint:all -d "$OUT" \
   "$SRC/BridgeTcpClient.java" \
   "$SRC/HostPortParser.java" \
   "$SRC/DroneTelemetry.java" \
+  "$SRC/CotDiscovery.java" \
+  "$SRC/LinkLossTracker.java" \
   "$TEST/org/json/JSONObject.java" \
   "$TEST/com/atakmap/coremap/log/Log.java" \
   "$TEST/ge/dronehub/dhgm/plugin/PluginJvmTests.java"

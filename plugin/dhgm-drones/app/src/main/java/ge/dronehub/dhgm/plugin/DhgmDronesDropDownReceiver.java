@@ -27,6 +27,7 @@ import java.net.MulticastSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * დრონების პანელი — bridge TCP-ს უსმენს და ცოცხალ ტელემეტრიას ბარათებად ხატავს
@@ -57,8 +58,11 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
     private final TextView connTcp;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private BridgeTcpClient bridgeClient;
-    private int sessionCounter = 0;
-    private boolean discovering = false;
+    private int sessionCounter = 0;  // მხოლოდ main thread-ზე
+    /** discovery thread ერთდროულად მხოლოდ ერთია (flag background thread-იდანაც იცვლება). */
+    private final AtomicBoolean discovering = new AtomicBoolean(false);
+    /** disposeImpl-ის შემდეგ discovery-ის შედეგი ახალ კავშირს აღარ ქმნის. */
+    private volatile boolean disposed = false;
 
     public DhgmDronesDropDownReceiver(final MapView mapView, final Context context) {
         super(mapView);
@@ -144,25 +148,36 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
      * 2. Fallback: ამოწმებს Wi-Fi Gateway-ს ცნობილ პორტებზე (8790, 14550).
      */
     private void startAutoDiscovery(final boolean userInitiated) {
-        if (discovering) return;
-        discovering = true;
+        if (!discovering.compareAndSet(false, true)) return;
+        // თუ discovery-ის დროს მომხმარებელმა ხელით დააკავშირა (connectTo → sessionCounter++),
+        // დაგვიანებულ შედეგი მის არჩევანს აღარ გადაწერს.
+        final int startedAtSession = sessionCounter;
         if (userInitiated) {
             connTcp.setText(pluginContext.getString(R.string.dhgm_autodetect_searching));
             Toast.makeText(pluginContext, pluginContext.getString(R.string.dhgm_autodetect_searching), Toast.LENGTH_SHORT).show();
         }
 
         new Thread(() -> {
-            String found = probeNetworkForBridge();
-            discovering = false;
+            String found = null;
+            try {
+                found = probeNetworkForBridge();
+            } finally {
+                discovering.set(false);
+            }
+            final String result = found;
             ui.post(() -> {
-                if (found != null) {
-                    hostInput.setText(found);
+                if (disposed || sessionCounter != startedAtSession) {
+                    Log.d(TAG, "discovery result ignored (disposed or manual connect): " + result);
+                    return;
+                }
+                if (result != null) {
+                    hostInput.setText(result);
                     if (userInitiated) {
                         Toast.makeText(pluginContext,
-                                pluginContext.getString(R.string.dhgm_autodetect_found, found),
+                                pluginContext.getString(R.string.dhgm_autodetect_found, result),
                                 Toast.LENGTH_SHORT).show();
                     }
-                    connectTo(found);
+                    connectTo(result);
                 } else if (userInitiated) {
                     Toast.makeText(pluginContext,
                             pluginContext.getString(R.string.dhgm_autodetect_not_found),
@@ -189,17 +204,10 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
                 DatagramPacket packet = new DatagramPacket(buf, buf.length);
                 ms.receive(packet);
                 String data = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.UTF_8);
-                if (data.contains("DHGM") || data.contains("DH-")) {
-                    String senderIp = packet.getAddress().getHostAddress();
-                    int port = HostPortParser.DEFAULT_PORT;
-                    int tcpIdx = data.indexOf("tcp_port=\"");
-                    if (tcpIdx > 0) {
-                        int end = data.indexOf("\"", tcpIdx + 10);
-                        if (end > tcpIdx + 10) {
-                            port = HostPortParser.parsePort(data.substring(tcpIdx + 10, end), HostPortParser.DEFAULT_PORT);
-                        }
-                    }
-                    return senderIp + ":" + port;
+                String address = CotDiscovery.bridgeAddress(
+                        data, packet.getAddress().getHostAddress());
+                if (address != null) {
+                    return address;
                 }
             }
         } catch (Throwable e) {
@@ -264,6 +272,7 @@ public class DhgmDronesDropDownReceiver extends DropDownReceiver
 
     @Override
     protected void disposeImpl() {
+        disposed = true;
         if (bridgeClient != null) {
             bridgeClient.disconnect();
             bridgeClient = null;
