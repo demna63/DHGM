@@ -26,7 +26,10 @@ import time
 from typing import Callable, Dict, List, Optional, Set
 from xml.sax.saxutils import quoteattr, escape
 
-DEFAULT_MAVLINK = "0.0.0.0:14445"       # QGC forwardMavlinkHostName default პორტი
+# QGC forwardMavlinkHostName default (localhost:14445). loopback — LAN-ის სხვა ჰოსტი ყალბ
+# MAVLink-ით ყალბ „friendly" დრონს ვეღარ შეაგდებს რუკაზე. სხვა კომპიუტრიდან forwarding-ისთვის:
+# --mavlink 0.0.0.0:14445.
+DEFAULT_MAVLINK = "127.0.0.1:14445"
 DEFAULT_MULTICAST = "239.2.3.1:6969"    # ATAK mesh SA default
 COT_TYPE_UAV = "a-f-A-M-F-Q"            # friendly / air / military / fixed+rotary UAV/drone
 UINT16_MAX = 65535
@@ -474,7 +477,8 @@ def _lan_ipv4s() -> List[str]:
 def main() -> int:
     p = argparse.ArgumentParser(description="DHGM Bridge: DroneHub GCS (MAVLink) → ATAK (CoT)")
     p.add_argument("--mavlink", default=DEFAULT_MAVLINK, metavar="HOST:PORT",
-                   help="MAVLink UDP listen (default: %(default)s — QGC forwarding default)")
+                   help="MAVLink UDP listen (default: %(default)s — QGC forwarding default; "
+                        "სხვა კომპიუტრიდან: 0.0.0.0:14445)")
     p.add_argument("--cot-udp", action="append", default=[], metavar="HOST:PORT",
                    help="დამატებითი unicast CoT მიმღები (მაგ. ტაბლეტის IP:4242); მეორდება")
     p.add_argument("--no-multicast", action="store_true",

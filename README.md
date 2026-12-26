@@ -60,7 +60,8 @@ pip install -r bridge/requirements.txt
 python3 bridge/dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:8790
 ```
 
-The same script also forwards MAVLink from other ground stations (`udp:14445`). Run either the script or the forwarding in
+The same script also forwards MAVLink from other ground stations (`udp:14445`, on this computer by default; add
+`--mavlink 0.0.0.0:14445` to accept it from another computer). Run either the script or the forwarding in
 DroneHub GCS, not both.
 
 ## For developers
