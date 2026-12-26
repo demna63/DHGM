@@ -91,7 +91,8 @@ ATAK core ფაილს პირდაპირ (repo-ში) **არ** ვ�
 2. **ATAK plugin** (`plugin/dhgm-drones`) — custom UI/ფუნქცია, არა core-ის რედაქტირება.
 3. apply-overlay-ის ქირურგიული sed/python-edit-ები core-ზე (build-დროს, იდემპოტენტური):
    branding, DEV_BANNER, applicationId, Permissions.java, encryption auto-key,
-   mount-deadlock fix, settings-trim + trimmed-preference guard.
+   mount-deadlock fix, settings-trim + trimmed-preference guard,
+   location-request handler (`patch-location-request.py`, ATAKActivity).
 
 ⚠️ settings-ის XML-იდან entry-ის ამოღება **მარტო** არასოდეს კმარა: core-ში
 `findPreference("<key>").setOnPreferenceClickListener(...)` უპირობოა → NPE. ყოველ ახალ

@@ -36,6 +36,7 @@ PATCHED = {
     "com/atakmap/android/metrics/activity/MetricFragmentActivity.java": "DHGM: locale override",
     "com/atakmap/android/metrics/activity/MetricPreferenceActivity.java": "DHGM: locale override",
     "com/atakmap/app/ATAKApplication.java": "DHGM: locale override",
+    "com/atakmap/app/ATAKActivity.java": "DHGM: optional location request",
 }
 FSU = os.path.join(ROOT,
                    "atak/takkernel/engine/src/main/java/com/atakmap/coremap/filesystem/FileSystemUtils.java")

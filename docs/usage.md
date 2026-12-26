@@ -73,6 +73,9 @@ python3 dhgm_bridge.py --sim --sim-drones 3 --plugin-tcp 0.0.0.0:8790
 # რეალური GCS ტელემეტრია (Settings → MAVLink → forwarding, udp:14445)
 python3 dhgm_bridge.py --plugin-tcp 0.0.0.0:8790
 
+# GCS სხვა კომპიუტერზეა (MAVLink default მხოლოდ 127.0.0.1-ზე ისმინება)
+python3 dhgm_bridge.py --mavlink 0.0.0.0:14445 --plugin-tcp 0.0.0.0:8790
+
 # ტესტისთვის — CoT stdout-ზე, ქსელის გარეშე
 python3 dhgm_bridge.py --sim --dry-run --max-ticks 3
 ```
@@ -97,7 +100,9 @@ python3 dhgm_bridge.py --sim --dry-run --max-ticks 3
 - **Map lag pan/zoom-ზე** — ATAK breadcrumb trail მოძრავ დრონზე. გამორთვა:
   Settings → Display Preferences → Bread Crumb Preferences.
 - **სიჩქარე MPH-ში** — Settings → Units → m/s ან km/h.
-- **„NO GPS" წითელი** — ტაბლეტის location გამორთულია (მოსალოდნელი, დრონს არ უშლის).
+- **„NO GPS" წითელი** — ტაბლეტის location გამორთულია ან ნებართვა არ მიეცა. DHGM მდებარეობას
+  პირველ გაშვებაზე ერთხელ ითხოვს; უარის შემდეგ: Settings → Apps → DHGM → Location. მის გარეშე
+  დრონის ბარათზე მანძილი/აზიმუტი არ ჩანს (რუკაზე დრონი მაინც ჩანს).
 
 ## 7. Build (დეველოპერებისთვის)
 

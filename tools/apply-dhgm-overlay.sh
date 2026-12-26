@@ -173,4 +173,7 @@ python3 tools/patch-pref-trim-guard.py "$APF"
 echo "== 10/10: აპლიკაციის ენის override (ქართულ ინგლისურ ტელეფონზეც) =="
 python3 tools/patch-locale-override.py atak/atak/ATAK/app/src/main/java
 
+echo "== 10b: მდებარეობის ნებაყოფლობითი მოთხოვნის შედეგი (ATAKActivity) =="
+python3 tools/patch-location-request.py atak/atak/ATAK/app/src/main/java/com/atakmap/app/ATAKActivity.java
+
 echo "✓ overlay დადებულია"

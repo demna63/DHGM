@@ -73,6 +73,18 @@ public class DronePanel {
     private boolean ticking = false;
     private volatile long lastMapTouchMs = 0L;
     private final DroneTrails trails;
+    /** ტელემეტრიის დაკარგვის alert — ერთხელ თითო დაკარგვაზე. მხოლოდ main thread. */
+    private final LinkLossTracker linkLoss = new LinkLossTracker();
+    /** ერთი ToneGenerator მთელ panel-ზე (native AudioTrack); dispose-ზე release. */
+    private ToneGenerator alertTone;
+    /** dispose-ზე MapView-იდან მოსახსნელად (თორემ plugin reload-ზე panel-ი leak-დება). */
+    private final View.OnTouchListener mapTouchListener = (v, event) -> {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+            lastMapTouchMs = System.currentTimeMillis();
+        }
+        return false;
+    };
 
     // DroneHub top-down მარკერის ხატულა — ერთხელ იგება, ყველა დრონისთვის საერთო.
     private com.atakmap.coremap.maps.assets.Icon droneIcon;
@@ -108,8 +120,12 @@ public class DronePanel {
         public void run() {
             long now = System.currentTimeMillis();
             for (Map.Entry<Integer, DroneTelemetry> e : drones.entrySet()) {
+                DroneTelemetry t = e.getValue();
+                if (t.isStale(now)) {
+                    notifyLinkLost(t);
+                }
                 View card = cards.get(e.getKey());
-                if (card != null) bindCard(card, e.getValue());
+                if (card != null) bindCard(card, t);
             }
             if (ticking) ui.postDelayed(this, STALE_TICK_MS);
         }
@@ -135,13 +151,7 @@ public class DronePanel {
 
         if (mapView != null) {
             try {
-                mapView.addOnTouchListener((v, event) -> {
-                    int action = event.getActionMasked();
-                    if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                        lastMapTouchMs = System.currentTimeMillis();
-                    }
-                    return false;
-                });
+                mapView.addOnTouchListener(mapTouchListener);
             } catch (Throwable t) {
                 Log.w(TAG, "failed to attach map touch listener: " + t.getMessage());
             }
@@ -175,7 +185,7 @@ public class DronePanel {
     public void setConnecting(final int sessionId, final String hostPort) {
         ui.post(() -> {
             session = sessionId;
-            markAllDronesDisconnected();
+            markAllDronesDisconnected(false);  // მომხმარებლის ხელახლა დაკავშირება — alert-ის გარეშე
             statusView.setText(pluginContext.getString(R.string.dhgm_connecting, hostPort));
             statusView.setTextColor(C_WARN);
             startTicker();
@@ -195,7 +205,7 @@ public class DronePanel {
                     break;
                 case DISCONNECTED:
                     // ბარათების წაშლის ნაცვლად ვნიშნავთ კავშირგაწყვეტილად (ბოლო კოორდინატების შენარჩუნება)
-                    markAllDronesDisconnected();
+                    markAllDronesDisconnected(true);
                     statusView.setText(pluginContext.getString(R.string.dhgm_bridge_retrying,
                             detail == null ? "—" : detail,
                             Math.max(1L, (retryInMs + 999L) / 1000L)));
@@ -211,7 +221,7 @@ public class DronePanel {
     public void setIdle(final int sessionId, final int messageRes) {
         ui.post(() -> {
             session = sessionId;
-            markAllDronesDisconnected();
+            markAllDronesDisconnected(false);
             stopTicker();
             statusView.setText(messageRes);
             statusView.setTextColor(C_MUTED);
@@ -225,11 +235,23 @@ public class DronePanel {
             stopTicker();
             clearDrones();
             trails.dispose();
+            if (mapView != null) {
+                try {
+                    mapView.removeOnTouchListener(mapTouchListener);
+                } catch (Throwable t) {
+                    Log.w(TAG, "failed to remove map touch listener: " + t.getMessage());
+                }
+            }
+            if (alertTone != null) {
+                alertTone.release();
+                alertTone = null;
+            }
         });
     }
 
     private void clearDrones() {
         followSysid = -1;
+        linkLoss.clear();
         drones.clear();
         listView.removeAllViews();
         cards.clear();
@@ -237,10 +259,19 @@ public class DronePanel {
         showEmpty(true);
     }
 
-    private void markAllDronesDisconnected() {
+    /**
+     * @param alert true — კავშირი თავად გაწყდა (alert); false — მომხმარებელმა შეცვალა
+     *              მისამართი/გათიშა (alert-ის გარეშე).
+     */
+    private void markAllDronesDisconnected(boolean alert) {
         for (Map.Entry<Integer, DroneTelemetry> e : drones.entrySet()) {
             DroneTelemetry t = e.getValue();
             t.lost = true;
+            if (alert) {
+                notifyLinkLost(t);
+            } else {
+                linkLoss.suppress(t.sysid);
+            }
             View card = cards.get(e.getKey());
             if (card != null) bindCard(card, t);
         }
@@ -257,6 +288,7 @@ public class DronePanel {
 
     private void upsert(DroneTelemetry t) {
         t.lost = false;
+        linkLoss.onFresh(t.sysid);
         drones.put(t.sysid, t);
         View card = cards.get(t.sysid);
         if (card == null) {
@@ -285,6 +317,7 @@ public class DronePanel {
         DroneTelemetry t = drones.get(sysid);
         if (t != null) {
             t.lost = true;
+            notifyLinkLost(t);
             View card = cards.get(sysid);
             if (card != null) bindCard(card, t);
         }
@@ -292,6 +325,7 @@ public class DronePanel {
 
     private void removeDrone(int sysid) {
         drones.remove(sysid);
+        linkLoss.remove(sysid);
         View card = cards.remove(sysid);
         if (card != null) listView.removeView(card);
         if (sysid == followSysid) followSysid = -1;
@@ -371,11 +405,28 @@ public class DronePanel {
         }
     }
 
+    /** ტელემეტრია/კავშირი დაიკარგა — ხმა+ვიბრაცია ერთხელ თითო დაკარგვაზე. */
+    private void notifyLinkLost(DroneTelemetry t) {
+        if (linkLoss.onLost(t.sysid)) {
+            Log.d(TAG, "telemetry lost: " + t.callsign);
+            triggerAlertSoundAndHaptic();
+        }
+    }
+
     private void triggerAlertSoundAndHaptic() {
         try {
-            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85);
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
-        } catch (Throwable ignored) {}
+            if (alertTone == null) {
+                alertTone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85);
+            }
+            alertTone.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
+        } catch (Throwable e) {
+            // ToneGenerator-ის შექმნა შეიძლება ჩავარდეს (audio რესურსი არ არის) — შემდეგ ჯერზე ხელახლა
+            Log.w(TAG, "alert tone failed: " + e.getMessage());
+            if (alertTone != null) {
+                alertTone.release();
+                alertTone = null;
+            }
+        }
         try {
             Vibrator vib = (Vibrator) pluginContext.getSystemService(Context.VIBRATOR_SERVICE);
             if (vib != null && vib.hasVibrator()) {
@@ -387,14 +438,9 @@ public class DronePanel {
     private String formatRangeAndBearing(DroneTelemetry t) {
         if (mapView == null) return null;
         try {
-            GeoPoint self = null;
-            Marker selfMarker = mapView.getSelfMarker();
-            if (selfMarker != null && selfMarker.getPoint() != null) {
-                self = selfMarker.getPoint();
-            }
-            if (self == null && mapView.getPoint() != null) {
-                self = mapView.getPoint().get();
-            }
+            // მხოლოდ მოწყობილობის რეალური მდებარეობიდან. ადრე GPS-ის გარეშე რუკის ცენტრი
+            // (mapView.getPoint()) „შენგან" მანძილად ჩანდა — ცრუ მანძილი/აზიმუტი.
+            final GeoPoint self = selfLocation();
             if (self == null) return null;
             GeoPoint dronePoint = new GeoPoint(t.lat, t.lon);
             double distM = self.distanceTo(dronePoint);
@@ -407,6 +453,19 @@ public class DronePanel {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /**
+     * მოწყობილობის მდებარეობა ან null. ATAK self marker-ს ZERO_POINT-ზე ქმნის და რუკაზე
+     * (group-ში) მხოლოდ პირველი location-ის შემდეგ სვამს.
+     */
+    private GeoPoint selfLocation() {
+        Marker selfMarker = mapView.getSelfMarker();
+        if (selfMarker == null || selfMarker.getGroup() == null) return null;
+        GeoPoint p = selfMarker.getPoint();
+        if (p == null || !p.isValid()) return null;
+        if (p.getLatitude() == 0.0 && p.getLongitude() == 0.0) return null;
+        return p;
     }
 
     private void dropPinAtDrone(DroneTelemetry t) {

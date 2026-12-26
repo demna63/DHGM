@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -33,6 +34,21 @@ public class Permissions {
     final static int REQUEST_ID = 90402;
 
     final static int LOCATION_REQUEST_ID = 90403;
+
+    /**
+     * DHGM: მდებარეობის ნებაყოფლობითი მოთხოვნა. ცალკე კოდი — upstream-ის
+     * LOCATION_REQUEST_ID-ის handler-ი უარზე მოთხოვნას უსასრულოდ იმეორებს.
+     * შედეგს ATAKActivity.onRequestPermissionsResult იღებს (tools/patch-location-request.py).
+     */
+    final static int DHGM_LOCATION_REQUEST_ID = 90404;
+
+    /** ერთხელ ვკითხეთ? უარის შემდეგ აღარ ვიმეორებთ (Settings → Apps → DHGM → Location). */
+    private final static String PREF_LOCATION_PROMPTED = "dhgm_location_prompted";
+
+    final static String[] dhgmLocationPermissions = new String[] {
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+    };
 
     // DHGM: მხოლოდ ის runtime ნებართვები, რომელთა გარეშეც ბირთვი ვერ იმუშავებს
     final static String[] PermissionsList = new String[] {
@@ -61,8 +77,8 @@ public class Permissions {
                 showFileSystemWarning(a);
                 return false;
             }
-            Log.d(TAG, "DHGM: All files access granted — proceeding");
-            return true;
+            Log.d(TAG, "DHGM: All files access granted");
+            return requestLocationOnce(a);
         }
 
         // Android 6..10 (M..Q): legacy storage ნებართვა ჯერ კიდევ გაიცემა
@@ -75,7 +91,32 @@ public class Permissions {
             a.requestPermissions(PermissionsList, REQUEST_ID);
             return false;
         }
-        return true;
+        return requestLocationOnce(a);
+    }
+
+    /**
+     * DHGM: მდებარეობას ერთხელ, ATAK-ის კომპონენტების ჩატვირთვამდე ვითხოვთ — მის გარეშე
+     * self marker-ი არ ჩანს და დრონამდე მანძილი/აზიმუტი არ ითვლება. LocationMapComponent
+     * GPS-ს მხოლოდ ჩატვირთვისას რთავს, ამიტომ მოთხოვნა აქ (wait mode-ში) ხდება.
+     * ნებაყოფლობითია: უარზეც აპი გრძელდება.
+     *
+     * @return true — გაგრძელება; false — მოთხოვნა გაიგზავნა, შედეგზე onCreate ხელახლა ეშვება.
+     */
+    private static boolean requestLocationOnce(final Activity a) {
+        if (a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        final android.content.SharedPreferences prefs = PreferenceManager
+                .getDefaultSharedPreferences(a);
+        if (prefs.getBoolean(PREF_LOCATION_PROMPTED, false)) {
+            return true;
+        }
+        // commit (არა apply) — დიალოგის დროს პროცესის მოკვლაზეც აღარ ვიკითხავთ ხელახლა
+        prefs.edit().putBoolean(PREF_LOCATION_PROMPTED, true).commit();
+        Log.d(TAG, "DHGM: requesting optional location permission");
+        a.requestPermissions(dhgmLocationPermissions, DHGM_LOCATION_REQUEST_ID);
+        return false;
     }
 
     @TargetApi(30)
