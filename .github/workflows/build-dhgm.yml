@@ -24,7 +24,9 @@ env:
 jobs:
   build:
     name: Assemble DHGM (CIV base)
-    runs-on: ubuntu-latest
+    # ubuntu-latest = 26.04-ია; იქაური automake 1.18 libkml-ის Makefile.in-ს სხვანაირად წერს და
+    # ATAK-ის patch (libkml-pgsc-postac.patch) აღარ ჯდება. ზედა ვერსიაზე გადასვლა მხოლოდ სრული native build-ით.
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
     permissions:
       contents: write
@@ -157,8 +159,8 @@ jobs:
           path: |
             atak/takthirdparty/builds
             ~/.conan
-          key: ttp-${{ runner.os }}-${{ env.ATAK_REF }}-${{ github.run_id }}
-          restore-keys: ttp-${{ runner.os }}-${{ env.ATAK_REF }}-
+          key: ttp-ubuntu24.04-${{ env.ATAK_REF }}-${{ github.run_id }}
+          restore-keys: ttp-ubuntu24.04-${{ env.ATAK_REF }}-
 
       - name: Build native dependencies (takthirdparty)
         id: ttp-build
@@ -201,7 +203,7 @@ jobs:
           path: |
             atak/takthirdparty/builds
             ~/.conan
-          key: ttp-${{ runner.os }}-${{ env.ATAK_REF }}-${{ github.run_id }}
+          key: ttp-ubuntu24.04-${{ env.ATAK_REF }}-${{ github.run_id }}
 
       - name: Restore signing keystore
         run: |
