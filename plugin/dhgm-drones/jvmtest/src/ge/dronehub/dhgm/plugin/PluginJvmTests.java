@@ -1,7 +1,10 @@
 package ge.dronehub.dhgm.plugin;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -91,6 +94,53 @@ public final class PluginJvmTests {
         check(!t.isEmergencyMode(), "normal mode not emergency");
     }
 
+    private static void discoveryTests() {
+        String bridgeCot = "<?xml version=\"1.0\"?><event version=\"2.0\" uid=\"DHGM.1\" type=\"a-f-A-M-F-Q\">"
+                + "<point lat=\"41.7\" lon=\"44.8\"/><detail><contact callsign=\"DH-1\"/>"
+                + "<__dhgm_source instance=\"mac-1-2\" tcp_port=\"9001\"/></detail></event>";
+        check("192.168.1.20:9001".equals(CotDiscovery.bridgeAddress(bridgeCot, "192.168.1.20")),
+                "discovery: bridge CoT + tcp_port");
+        String gcsCot = "<event type=\"a-f-A-M-F-Q\" uid='DHGM.7' how=\"m-g\"><detail/></event>";
+        check("10.0.0.5:8790".equals(CotDiscovery.bridgeAddress(gcsCot, "10.0.0.5")),
+                "discovery: DHGM CoT without source tag → default port");
+        String chat = "<event uid=\"GeoChat.ANDROID-1.All Chat Rooms.x\" type=\"b-t-f\"><detail>"
+                + "<remarks>DHGM DH-1 uid=\"DHGM.1\" test</remarks></detail></event>";
+        check(CotDiscovery.bridgeAddress(chat, "10.0.0.9") == null, "discovery: GeoChat mentioning DHGM ignored");
+        String sa = "<event uid=\"ANDROID-abc\" type=\"a-f-G-U-C\"><detail><contact callsign=\"DH-Team\"/></detail></event>";
+        check(CotDiscovery.bridgeAddress(sa, "10.0.0.9") == null, "discovery: callsign with DH- ignored");
+        check(CotDiscovery.bridgeAddress(bridgeCot, null) == null && CotDiscovery.bridgeAddress(null, "1.2.3.4") == null,
+                "discovery: null input");
+    }
+
+    private static void linkLossTests() {
+        LinkLossTracker l = new LinkLossTracker();
+        check(l.onLost(1), "link loss: first loss alerts");
+        check(!l.onLost(1), "link loss: same loss alerts once");
+        l.onFresh(1);
+        check(l.onLost(1), "link loss: alerts again after fresh telemetry");
+        l.suppress(2);
+        check(!l.onLost(2), "link loss: user reconnect suppresses alert");
+        l.remove(2);
+        check(l.onLost(2), "link loss: dismissed drone alerts on next loss");
+    }
+
+    private static void boundedLineTests() throws IOException {
+        StringReader r = new StringReader("{\"a\":1}\r\n{\"b\":2}\npartial");
+        check("{\"a\":1}".equals(BridgeTcpClient.readBoundedLine(r, 100)), "bounded line: CRLF stripped");
+        check("{\"b\":2}".equals(BridgeTcpClient.readBoundedLine(r, 100)), "bounded line: LF");
+        check("partial".equals(BridgeTcpClient.readBoundedLine(r, 100)), "bounded line: last unterminated line");
+        check(BridgeTcpClient.readBoundedLine(r, 100) == null, "bounded line: EOF → null");
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 200; i++) big.append('x');
+        boolean threw = false;
+        try {
+            BridgeTcpClient.readBoundedLine(new StringReader(big.toString()), 100);
+        } catch (IOException e) {
+            threw = "line too long".equals(e.getMessage());
+        }
+        check(threw, "bounded line: over limit → IOException");
+    }
+
     private static void backoffTests() {
         check(BridgeTcpClient.nextBackoff(1000) == 2000, "backoff 1s → 2s");
         check(BridgeTcpClient.nextBackoff(8000) == BridgeTcpClient.BACKOFF_MAX_MS, "backoff capped");
@@ -160,6 +210,23 @@ public final class PluginJvmTests {
             // 4) „ჩუმ" bridge → read timeout
             check(r2.awaitPrefix("DISCONNECTED timeout", BridgeTcpClient.READ_TIMEOUT_MS + 3000), "silent bridge → timeout");
 
+            // 4b) newline-ის გარეშე უსასრულო ნაკადი → კავშირი წყდება (OOM-ის ნაცვლად)
+            Socket s3 = server.accept();
+            check(r2.awaitPrefix("CONNECTED", 4000), "reconnect before long line");
+            OutputStream raw = s3.getOutputStream();
+            byte[] chunk = new byte[8192];
+            java.util.Arrays.fill(chunk, (byte) 'x');
+            try {
+                for (int i = 0; i < (BridgeTcpClient.MAX_LINE_CHARS / chunk.length) + 4; i++) {
+                    raw.write(chunk);
+                }
+                raw.flush();
+            } catch (IOException ignored) {
+                // client-მა კავშირი უკვე გაწყვიტა
+            }
+            check(r2.awaitPrefix("DISCONNECTED line too long", 4000), "endless line → DISCONNECTED line too long");
+            s3.close();
+
             // 5) disconnect-ის შემდეგ callback-ებ აღარ
             c2.disconnect();
             Thread.sleep(300);
@@ -175,6 +242,9 @@ public final class PluginJvmTests {
         hostPortTests();
         backoffTests();
         telemetryTests();
+        discoveryTests();
+        linkLossTests();
+        boundedLineTests();
         clientTests();
         System.out.println(failures == 0 ? "ALL PASS" : ("FAILURES " + failures));
         System.exit(failures);

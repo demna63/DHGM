@@ -533,3 +533,13 @@ class TestRadioStatus(unittest.TestCase):
         handle_mavlink_msg(states, _Msg("RADIO_STATUS", sysid=2, remrssi=180, rssi=160), 1001.0, _mode)
         self.assertIsNotNone(states[2].rssi_dbm)
         self.assertEqual(states[2].rssi_dbm, -32)
+
+
+class TestMavlinkDefaultBind(unittest.TestCase):
+    """2026-12 review: MAVLink default მხოლოდ loopback-ზე — LAN-იდან ყალბი დრონის შეგდება აღარ."""
+
+    def test_default_is_loopback(self):
+        import dhgm_bridge
+        host, _, port = dhgm_bridge.DEFAULT_MAVLINK.rpartition(":")
+        self.assertEqual(host, "127.0.0.1")
+        self.assertEqual(port, "14445")

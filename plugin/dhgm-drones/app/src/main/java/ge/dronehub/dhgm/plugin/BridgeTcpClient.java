@@ -5,6 +5,7 @@ import com.atakmap.coremap.log.Log;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -29,6 +30,11 @@ public final class BridgeTcpClient {
     static final int READ_TIMEOUT_MS = 5000;
     static final long BACKOFF_MIN_MS = 1000L;
     static final long BACKOFF_MAX_MS = 10000L;
+    /**
+     * ერთი ხაზის მაქს. სიგრძე (სიმბოლო). telemetry ხაზი ~400 სიმბოლოა; newline-ის გარეშე
+     * უსასრულო ნაკადი {@code readLine()}-ით OOM-ს იწვევდა და მთელ ATAK პროცესს ხურავდა.
+     */
+    static final int MAX_LINE_CHARS = 64 * 1024;
 
     /** კავშირის მდგომარეობა. */
     public enum State { CONNECTING, CONNECTED, DISCONNECTED }
@@ -112,7 +118,7 @@ public final class BridgeTcpClient {
                 BufferedReader br = new BufferedReader(
                         new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
                 String line;
-                while ((line = br.readLine()) != null) {
+                while ((line = readBoundedLine(br, MAX_LINE_CHARS)) != null) {
                     if (!running) break;
                     listener.onLine(line);
                 }
@@ -145,6 +151,30 @@ public final class BridgeTcpClient {
                 port = HostPortParser.alternatePort(port);
             }
         }
+    }
+
+    /**
+     * {@code readLine()}-ის შემოსაზღვრული ვარიანტი: {@code \n} წყვეტს ხაზს, ბოლო {@code \r}
+     * იჭრება. {@code maxChars}-ზე გრძელი ხაზი → {@link IOException} (კავშირი წყდება და
+     * reconnect ხდება), ბუფერი მეხსიერებას აღარ ავსებს.
+     *
+     * @return ხაზი ან null, თუ ნაკადი დასრულდა (ბოლო არასრული ხაზი ბრუნდება).
+     */
+    static String readBoundedLine(Reader in, int maxChars) throws IOException {
+        StringBuilder sb = new StringBuilder(256);
+        int c;
+        while ((c = in.read()) != -1) {
+            if (c == '\n') {
+                int len = sb.length();
+                if (len > 0 && sb.charAt(len - 1) == '\r') sb.setLength(len - 1);
+                return sb.toString();
+            }
+            if (sb.length() >= maxChars) {
+                throw new IOException("line too long");
+            }
+            sb.append((char) c);
+        }
+        return sb.length() > 0 ? sb.toString() : null;
     }
 
     private static void closeQuietly(Socket s) {
